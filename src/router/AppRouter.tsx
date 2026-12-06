@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { LoginPage } from '../features/auth/LoginPage';
 import { PosPage } from '../features/pos/PosPage';
 import { ProtectedRoute } from './ProtectedRoute';
+import { RoleRoute } from './RoleRoute';
 import { MainLayout } from '../components/layout/MainLayout';
 import { CategoryManagementPage } from '../features/management/categories/CategoryManagementPage';
 import { StoreManagementPage } from '../features/management/stores/StoreManagementPage';
@@ -16,6 +17,7 @@ import { SaleDetailPage } from '../features/sales/SaleDetailPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { DailyCashPage } from '../features/reports/DailyCashPage';
 import { NotFoundPage } from '../features/errors/NotFoundPage';
+import { ACCESS } from '../lib/roles';
 
 export const AppRouter = () => {
   return (
@@ -24,22 +26,26 @@ export const AppRouter = () => {
         <Route path="/login" element={<LoginPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route element={<MainLayout />}> 
-            <Route path="/" element={<PosPage />} />
-            <Route path="/reports" element={<ReportsPage />} /> 
-            
-            <Route path="/management/products" element={<ProductManagementPage />} />
-            <Route path="/management/products/:productId" element={<ProductDetailPage />} />
-            <Route path="/management/categories" element={<CategoryManagementPage />} />
-            <Route path="/management/stores" element={<StoreManagementPage />} />
-            <Route path="/management/users" element={<UserManagementPage />} />
-            <Route path="/management/payment-methods" element={<PaymentMethodManagementPage />} />
+          <Route element={<MainLayout />}>
+            {/* Punto de venta, ventas y caja: admin y vendedor */}
+            <Route element={<RoleRoute allow={ACCESS.sales} />}>
+              <Route path="/" element={<PosPage />} />
+              <Route path="/sales" element={<SaleManagementPage />} />
+              <Route path="/sales/:saleId" element={<SaleDetailPage />} />
+              <Route path="/cash-daily" element={<DailyCashPage />} />
+            </Route>
 
-            <Route path="/sales" element={<SaleManagementPage />} />
-            <Route path="/sales/:saleId" element={<SaleDetailPage />} />
+            {/* Reportes y gestión: solo admin */}
+            <Route element={<RoleRoute allow={ACCESS.admin} />}>
+              <Route path="/reports" element={<ReportsPage />} />
 
-
-            <Route path="/cash-daily" element={<DailyCashPage />} />
+              <Route path="/management/products" element={<ProductManagementPage />} />
+              <Route path="/management/products/:productId" element={<ProductDetailPage />} />
+              <Route path="/management/categories" element={<CategoryManagementPage />} />
+              <Route path="/management/stores" element={<StoreManagementPage />} />
+              <Route path="/management/users" element={<UserManagementPage />} />
+              <Route path="/management/payment-methods" element={<PaymentMethodManagementPage />} />
+            </Route>
           </Route>
         </Route>
 

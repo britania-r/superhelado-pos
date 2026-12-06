@@ -1,0 +1,36 @@
+/* src/features/errors/ProfileErrorPage.module.css */
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+  text-align: center;
+  background-color: var(--bg-page);
+}
+
+.mark {
+  width: 64px;
+  margin-bottom: var(--space-sm);
+  transform: rotate(-12deg);
+}
+
+.title {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-2xl);
+}
+
+.text {
+  max-width: 420px;
+  margin: var(--space-xs) 0 var(--space-lg);
+  color: var(--text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}

@@ -178,7 +178,7 @@ export const AdjustmentFormPage = () => {
                 ? 'Elige el almacén para ver su stock.'
                 : stockLoading
                   ? 'Cargando stock…'
-                  : 'Indica si cada producto suma o resta y cuánto.'}
+                  : 'Indica si suma o resta, y cuánto: presentaciones + sueltas.'}
             </p>
           </header>
 

@@ -64,22 +64,9 @@
 
 .quantity {
   display: flex;
-  flex: 0 1 220px;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 8px;
   min-width: 0;
-}
-
-.quantity > :first-child {
-  flex: 1;
-  min-width: 90px;
-}
-
-.unit {
-  min-width: 64px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  white-space: nowrap;
 }
 
 .remove {
@@ -106,6 +93,25 @@
   gap: 4px;
   font-weight: 500;
   color: var(--danger-ink);
+}
+
+/* Sueltas que forman presentaciones: se acepta, pero se avisa */
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  grid-column: 2 / -1;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--warning-soft);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--warning-ink);
+}
+
+.warning i {
+  margin-top: 1px;
+  font-size: 14px;
 }
 
 /* ── Celular: cada campo a lo ancho ── */

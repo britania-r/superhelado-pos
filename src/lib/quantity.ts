@@ -3,8 +3,9 @@
 import type { Unit } from '../types';
 
 /* El stock se guarda siempre en UNIDADES.
-   En pantalla se escribe y se muestra en la presentación del producto:
-   1.5 millares = 1500 u · 2.5 docenas = 30 u */
+   En pantalla se escribe en dos casillas de números enteros:
+   presentaciones + sueltas (5 cientos + 40 sueltas = 540 u),
+   y se muestra igual: "5 cientos + 40 u · 540 u". */
 
 type UnitLike = Pick<Unit, 'name' | 'plural' | 'factor'>;
 
@@ -12,42 +13,49 @@ const numberFormat = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 }
 
 export const formatNumber = (value: number) => numberFormat.format(value);
 
-/** Evita restos de coma flotante (1.1 × 1000 = 1100.0000000000002) */
-const round3 = (value: number) => Math.round(value * 1000) / 1000;
-
-/** Presentación → unidades: 1.5 millares → 1500 */
-export const toUnits = (quantityInUnit: number, unit: Pick<Unit, 'factor'>) =>
-  round3(quantityInUnit * unit.factor);
-
-/** Unidades → presentación: 1500 → 1.5 (millares) */
-export const toUnitQuantity = (units: number, unit: Pick<Unit, 'factor'>) => round3(units / unit.factor);
-
-/** ¿Son unidades enteras? (0.5 docena = 6 u sí; 0.1 docena = 1.2 u no) */
-export const isWholeUnits = (units: number) => Math.abs(units - Math.round(units)) < 1e-9;
-
-/** "1.5 millares", "1 docena", "30 unidades" */
-export const formatInUnit = (units: number, unit: UnitLike) => {
-  const quantity = toUnitQuantity(units, unit);
-  const label = Math.abs(quantity) === 1 ? unit.name : unit.plural;
-  return `${formatNumber(quantity)} ${label.toLowerCase()}`;
+/** 540 con ciento → { packs: 5, loose: 40 } */
+export const splitUnits = (units: number, factor: number) => {
+  if (factor <= 1) return { packs: 0, loose: units };
+  const packs = Math.floor(units / factor);
+  return { packs, loose: units - packs * factor };
 };
 
-/** "1.5 millares · 1,500 u"; en productos por unidad solo "1,500 u" */
+/** "1 ciento", "5 cientos" */
+const formatPacks = (packs: number, unit: UnitLike) =>
+  `${formatNumber(packs)} ${(packs === 1 ? unit.name : unit.plural).toLowerCase()}`;
+
+/** Solo la parte mixta: "5 cientos + 40 u", "3 millares", "40 u" */
+export const formatMixed = (units: number, unit?: UnitLike | null) => {
+  if (!unit || unit.factor === 1 || units < 0) return `${formatNumber(units)} u`;
+
+  const { packs, loose } = splitUnits(units, unit.factor);
+  if (packs === 0) return `${formatNumber(loose)} u`;
+  return loose > 0 ? `${formatPacks(packs, unit)} + ${formatNumber(loose)} u` : formatPacks(packs, unit);
+};
+
+/**
+ * "5 cientos + 40 u · 540 u", "3 millares · 3,000 u", "40 u".
+ * En productos por unidad (o sin presentación) solo "540 u".
+ */
 export const formatQuantity = (units: number, unit?: UnitLike | null) => {
-  if (!unit || unit.factor === 1) return `${formatNumber(units)} u`;
-  return `${formatInUnit(units, unit)} · ${formatNumber(units)} u`;
+  const mixed = formatMixed(units, unit);
+  const total = `${formatNumber(units)} u`;
+  return mixed === total ? total : `${mixed} · ${total}`;
 };
 
-/** Con signo, para ajustes: "+1.5 millares · 1,500 u" / "−100 u" */
+/** Con signo, para ajustes: "+5 cientos + 40 u · 540 u" / "−5 u" */
 export const formatSignedQuantity = (units: number, unit?: UnitLike | null) => {
   const sign = units > 0 ? '+' : units < 0 ? '−' : '';
   return `${sign}${formatQuantity(Math.abs(units), unit)}`;
 };
 
-/** Texto escrito → número. Acepta "1.5" y "1,5". null si está vacío o no es un número. */
-export const parseQuantity = (text: string): number | null => {
-  const clean = text.trim().replace(',', '.');
-  if (clean === '') return null;
-  const value = Number(clean);
-  return Number.isFinite(value) ? value : null;
+/**
+ * Casilla de número entero.
+ * value: null si está vacía · invalid: true si tiene algo que no es un entero ≥ 0.
+ */
+export const parseWhole = (text: string): { value: number | null; invalid: boolean } => {
+  const clean = text.trim();
+  if (clean === '') return { value: null, invalid: false };
+  if (!/^\d+$/.test(clean)) return { value: null, invalid: true };
+  return { value: Number(clean), invalid: false };
 };

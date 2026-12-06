@@ -136,7 +136,7 @@ export const EntryFormPage = () => {
         <section className={styles.card} aria-labelledby="entry-items-title">
           <header className={styles.cardHeader}>
             <h2 id="entry-items-title" className={styles.cardTitle}>Productos</h2>
-            <p className={styles.cardHint}>Escribe la cantidad en la presentación de cada producto.</p>
+            <p className={styles.cardHint}>Cantidad = presentaciones enteras + unidades sueltas (ej. 5 cientos + 40 sueltas).</p>
           </header>
 
           {products.length === 0 && !productsLoading ? (

@@ -5,12 +5,12 @@ import type { InventoryProduct } from '../../../types';
 import { PRODUCT_TYPE_LABELS, describeUnit } from '../../../lib/labels';
 import { formatQuantity } from '../../../lib/quantity';
 import { cx } from '../../../lib/cx';
-import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import { SegmentedControl, type SegmentedOption } from '../../../components/ui/SegmentedControl';
-import { lineUnits, newLine, type ItemLine, type LineDirection } from './itemLines';
+import { getLineInfo, newLine, type ItemLine, type LineDirection } from './itemLines';
+import { QuantityInputs } from './QuantityInputs';
 import styles from './ItemLinesEditor.module.css';
 
 const DIRECTION_OPTIONS: SegmentedOption<LineDirection>[] = [
@@ -32,8 +32,9 @@ interface ItemLinesEditorProps {
   disabled?: boolean;
 }
 
-/* Lista de productos con su cantidad, escrita en la presentación del producto.
-   Debajo de cada línea se ve la conversión a unidades y, si hay, el stock. */
+/* Lista de productos con su cantidad en dos casillas: presentaciones + sueltas.
+   Debajo de cada línea se ve el total en unidades, el stock (si se pasa)
+   y un aviso si las sueltas forman presentaciones completas. */
 export const ItemLinesEditor = ({
   products,
   productsLoading = false,
@@ -61,9 +62,11 @@ export const ItemLinesEditor = ({
       <ul className={styles.list}>
         {lines.map((line, index) => {
           const product = productsById.get(line.productId);
-          const units = lineUnits(line, product);
+          const info = getLineInfo(line, product);
+          const units = info.error ? null : info.units;
           const current = product && stock ? stock.get(product.id) ?? 0 : null;
           const signedUnits = units === null ? null : line.direction === 'remove' ? -units : units;
+          const remaining = current !== null && signedUnits !== null ? current + signedUnits : null;
           const error = errors[line.key];
 
           /* Cada producto una sola vez: se ocultan los ya elegidos en otras líneas */
@@ -106,18 +109,15 @@ export const ItemLinesEditor = ({
                 )}
 
                 <div className={styles.quantity}>
-                  <Input
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0"
-                    value={line.quantity}
+                  <QuantityInputs
+                    unit={product ? product.units : null}
+                    packs={line.packs}
+                    loose={line.loose}
                     disabled={disabled || !product}
                     invalid={!!error}
-                    aria-label={`Cantidad de la línea ${index + 1}`}
-                    onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
+                    labelSuffix={`línea ${index + 1}`}
+                    onChange={(value) => updateLine(line.key, value)}
                   />
-                  <span className={styles.unit}>{product ? product.units.plural.toLowerCase() : '—'}</span>
                 </div>
               </div>
 
@@ -140,20 +140,29 @@ export const ItemLinesEditor = ({
                   </>
                 ) : (
                   <>
-                    {product && units !== null && units > 0 && product.units.factor > 1 && (
-                      <span>= {formatQuantity(units)}</span>
+                    {product && units !== null && units > 0 && (
+                      <span>= {formatQuantity(units, product.units)}</span>
                     )}
                     {product && current !== null && (
                       <span>
                         Stock actual: {formatQuantity(current, product.units)}
-                        {signedUnits !== null && signedUnits !== 0 && (
-                          <> → queda {formatQuantity(current + signedUnits, product.units)}</>
+                        {remaining !== null && signedUnits !== 0 && (
+                          remaining >= 0
+                            ? <> → queda {formatQuantity(remaining, product.units)}</>
+                            : <> → no alcanza: faltan {formatQuantity(-remaining, product.units)}</>
                         )}
                       </span>
                     )}
                   </>
                 )}
               </p>
+
+              {!error && info.warning && (
+                <p className={styles.warning} role="status">
+                  <i className="bx bx-info-circle" aria-hidden="true" />
+                  {info.warning}
+                </p>
+              )}
             </li>
           );
         })}

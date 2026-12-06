@@ -1,0 +1,48 @@
+/* src/features/inventory/components/QuantityInputs.module.css */
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.box > :first-child {
+  width: 84px;
+  flex-shrink: 0;
+}
+
+.label {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.plus {
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+@media (max-width: 640px) {
+  .group {
+    width: 100%;
+  }
+
+  .box {
+    flex: 1 1 0;
+  }
+
+  .box > :first-child {
+    flex: 1;
+    width: auto;
+    min-width: 64px;
+  }
+}

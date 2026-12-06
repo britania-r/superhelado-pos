@@ -1,19 +1,23 @@
 // src/features/inventory/components/itemLines.ts
 
 import type { DocumentItemInput, InventoryProduct } from '../../../types';
-import { formatQuantity, isWholeUnits, parseQuantity, toUnits } from '../../../lib/quantity';
+import { formatMixed, formatQuantity, parseWhole } from '../../../lib/quantity';
 
 /* Líneas de productos de un ingreso o ajuste mientras se editan.
-   La cantidad se escribe en la presentación del producto (texto, para
-   aceptar "1.5" o "1,5"); al guardar se envía en unidades. */
+   La cantidad se escribe en dos casillas de números enteros:
+   presentaciones (cientos, millares…) + sueltas (unidades).
+   En productos por unidad solo se usa la casilla de sueltas.
+   Al guardar se envía el total en unidades. */
 
 export type LineDirection = 'add' | 'remove';
 
 export interface ItemLine {
   key: string;
   productId: string;
-  /** Lo que escribió el usuario, en la presentación del producto */
-  quantity: string;
+  /** Presentaciones enteras (texto de la casilla) */
+  packs: string;
+  /** Unidades sueltas (texto de la casilla) */
+  loose: string;
   /** Solo en ajustes: sumar o restar */
   direction: LineDirection;
 }
@@ -22,14 +26,50 @@ let lineSeq = 0;
 
 export const newLine = (direction: LineDirection = 'add'): ItemLine => {
   lineSeq += 1;
-  return { key: `line-${lineSeq}`, productId: '', quantity: '', direction };
+  return { key: `line-${lineSeq}`, productId: '', packs: '', loose: '', direction };
 };
 
-/** Unidades de una línea (sin signo), o null si la cantidad no es un número */
-export const lineUnits = (line: ItemLine, product: InventoryProduct | undefined): number | null => {
-  if (!product) return null;
-  const quantity = parseQuantity(line.quantity);
-  return quantity === null ? null : toUnits(quantity, product.units);
+export interface LineInfo {
+  /** Total en unidades (sin signo); null si aún no se puede calcular */
+  units: number | null;
+  /** Lo que impide guardar la línea */
+  error?: string;
+  /** Aviso que no impide guardar (sueltas que forman presentaciones) */
+  warning?: string;
+}
+
+/** Lee las dos casillas de una línea y calcula el total en unidades */
+export const getLineInfo = (line: ItemLine, product: InventoryProduct | undefined): LineInfo => {
+  const hasInput = line.packs.trim() !== '' || line.loose.trim() !== '';
+
+  if (!product) {
+    return { units: null, error: hasInput ? 'Elige el producto' : undefined };
+  }
+
+  const factor = product.units.factor;
+  const packs = factor === 1 ? { value: null, invalid: false } : parseWhole(line.packs);
+  const loose = parseWhole(line.loose);
+
+  if (packs.invalid || loose.invalid) {
+    return { units: null, error: 'Usa solo números enteros, sin decimales ni signos' };
+  }
+  if (packs.value === null && loose.value === null) {
+    return { units: null, error: 'Escribe la cantidad' };
+  }
+
+  const units = (packs.value ?? 0) * factor + (loose.value ?? 0);
+  if (units <= 0) {
+    return { units: 0, error: 'La cantidad debe ser mayor que cero' };
+  }
+
+  let warning: string | undefined;
+  if (factor > 1 && loose.value !== null && loose.value >= factor) {
+    warning =
+      `Ojo: ${loose.value} sueltas forman ${formatMixed(loose.value, product.units)}. ` +
+      `En total se registrará ${formatQuantity(units, product.units)}.`;
+  }
+
+  return { units, warning };
 };
 
 export interface LinesValidation {
@@ -55,34 +95,20 @@ export const validateLines = (
   const items: DocumentItemInput[] = [];
 
   lines.forEach((line) => {
-    const isEmpty = !line.productId && line.quantity.trim() === '';
+    const isEmpty = !line.productId && line.packs.trim() === '' && line.loose.trim() === '';
     if (isEmpty) return; // las líneas en blanco no cuentan
 
     const product = productsById.get(line.productId);
-    if (!product) {
-      errors[line.key] = 'Elige el producto';
-      return;
-    }
+    const info = getLineInfo(line, product);
 
-    const quantity = parseQuantity(line.quantity);
-    if (quantity === null) {
-      errors[line.key] = 'Escribe la cantidad';
-      return;
-    }
-    if (quantity <= 0) {
-      errors[line.key] = 'La cantidad debe ser mayor que cero';
-      return;
-    }
-
-    const units = toUnits(quantity, product.units);
-    if (!isWholeUnits(units)) {
-      errors[line.key] = `No da unidades enteras (${units} u). Ej.: 0.5 docena = 6 u`;
+    if (info.error || info.units === null || !product) {
+      errors[line.key] = info.error ?? 'Elige el producto';
       return;
     }
 
     if (line.direction === 'remove' && stock) {
       const available = stock.get(product.id) ?? 0;
-      if (units > available) {
+      if (info.units > available) {
         errors[line.key] = `Solo hay ${formatQuantity(available, product.units)}`;
         return;
       }
@@ -90,7 +116,7 @@ export const validateLines = (
 
     items.push({
       product_id: product.id,
-      quantity: Math.round(units) * (line.direction === 'remove' ? -1 : 1),
+      quantity: info.units * (line.direction === 'remove' ? -1 : 1),
     });
   });
 

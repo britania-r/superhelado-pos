@@ -1,8 +1,8 @@
 // src/lib/roles.ts
 
-import type { Profile } from '../types';
+import type { Role } from '../types';
 
-export type Role = Profile['role'];
+export type { Role };
 
 /**
  * Quién entra a cada parte de la app.
@@ -11,11 +11,13 @@ export type Role = Profile['role'];
  * La seguridad real está en la base (RLS y funciones); esto evita
  * que alguien abra por URL una pantalla que no le corresponde.
  */
-export const ACCESS: Record<'sales' | 'admin', readonly Role[]> = {
+export const ACCESS: Record<'sales' | 'admin' | 'warehouse', readonly Role[]> = {
   /** Punto de venta, ventas y caja diaria */
   sales: ['admin', 'vendedor'],
-  /** Reportes y gestión */
+  /** Reportes, gestión e inventario */
   admin: ['admin'],
+  /** Panel del almacenero */
+  warehouse: ['almacenero'],
 };
 
 /**
@@ -26,6 +28,7 @@ export const ACCESS: Record<'sales' | 'admin', readonly Role[]> = {
 const HOME_BY_ROLE: Record<Role, string> = {
   admin: '/',
   vendedor: '/',
+  almacenero: '/warehouse',
 };
 
 export const getHomePath = (role: Role): string => HOME_BY_ROLE[role] ?? '/';

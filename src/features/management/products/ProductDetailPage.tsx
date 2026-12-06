@@ -5,6 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useProductDetails, useDeleteProduct, useSetStoreProductActive } from '../../../hooks/queries';
 import { formatCurrency } from '../../../lib/formatters';
+import { PRODUCT_TYPE_LABELS, describeUnit } from '../../../lib/labels';
 import { getErrorMessage } from '../../../lib/errors';
 import { cx } from '../../../lib/cx';
 import { Modal } from '../../../components/ui/Modal';
@@ -177,6 +178,18 @@ export const ProductDetailPage = () => {
           <Thumbnail src={product.image_url} alt={product.name} size="fill" className={styles.image} />
           <dl className={styles.info}>
             <div>
+              <dt>Tipo</dt>
+              <dd>{PRODUCT_TYPE_LABELS[product.product_type ?? 'venta']}</dd>
+            </div>
+            {product.product_type !== 'venta' && (
+              <div>
+                <dt>Presentación</dt>
+                <dd>
+                  {product.units ? describeUnit(product.units) : <span className={styles.empty}>Sin presentación</span>}
+                </dd>
+              </div>
+            )}
+            <div>
               <dt>Categoría</dt>
               <dd>{product.categories?.name || <span className={styles.empty}>Sin categoría</span>}</dd>
             </div>
@@ -199,7 +212,11 @@ export const ProductDetailPage = () => {
             )}
           </header>
 
-          {storeLinks.length === 0 ? (
+          {product.product_type === 'almacen' ? (
+            <p className={styles.noPrices}>
+              Es un producto de solo almacén: no se vende en tiendas ni aparece en el punto de venta.
+            </p>
+          ) : storeLinks.length === 0 ? (
             <p className={styles.noPrices}>
               Este producto no está disponible en ninguna tienda o no tiene precios asignados.
             </p>
@@ -240,7 +257,7 @@ export const ProductDetailPage = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         title={`Editar ${product.name}`}
-        description="Precio y visibilidad se configuran por tienda."
+        description="Define si se vende, si se controla en inventario o ambas cosas."
         size="lg"
       >
         <ProductForm productToEdit={product} onFormSubmit={handleProductSaved} onCancel={handleCloseModal} />

@@ -8,10 +8,13 @@ import { RoleRoute } from './RoleRoute';
 import { MainLayout } from '../components/layout/MainLayout';
 import { CategoryManagementPage } from '../features/management/categories/CategoryManagementPage';
 import { StoreManagementPage } from '../features/management/stores/StoreManagementPage';
+import { CityManagementPage } from '../features/management/cities/CityManagementPage';
 import { ProductManagementPage } from '../features/management/products/ProductManagementPage';
 import { ProductDetailPage } from '../features/management/products/ProductDetailPage';
 import { UserManagementPage } from '../features/management/users/UserManagementPage';
 import { PaymentMethodManagementPage } from '../features/management/payment-methods/PaymentMethodManagementPage';
+import { WarehouseManagementPage } from '../features/inventory/warehouses/WarehouseManagementPage';
+import { WarehouseHomePage } from '../features/warehouse/WarehouseHomePage';
 import { SaleManagementPage } from '../features/sales/SaleManagementPage';
 import { SaleDetailPage } from '../features/sales/SaleDetailPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -35,7 +38,12 @@ export const AppRouter = () => {
               <Route path="/cash-daily" element={<DailyCashPage />} />
             </Route>
 
-            {/* Reportes y gestión: solo admin */}
+            {/* Panel del almacenero */}
+            <Route element={<RoleRoute allow={ACCESS.warehouse} />}>
+              <Route path="/warehouse" element={<WarehouseHomePage />} />
+            </Route>
+
+            {/* Reportes, gestión e inventario: solo admin */}
             <Route element={<RoleRoute allow={ACCESS.admin} />}>
               <Route path="/reports" element={<ReportsPage />} />
 
@@ -43,8 +51,11 @@ export const AppRouter = () => {
               <Route path="/management/products/:productId" element={<ProductDetailPage />} />
               <Route path="/management/categories" element={<CategoryManagementPage />} />
               <Route path="/management/stores" element={<StoreManagementPage />} />
+              <Route path="/management/cities" element={<CityManagementPage />} />
               <Route path="/management/users" element={<UserManagementPage />} />
               <Route path="/management/payment-methods" element={<PaymentMethodManagementPage />} />
+
+              <Route path="/inventory/warehouses" element={<WarehouseManagementPage />} />
             </Route>
           </Route>
         </Route>

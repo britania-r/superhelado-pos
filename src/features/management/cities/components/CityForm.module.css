@@ -1,0 +1,18 @@
+/* src/features/management/cities/components/CityForm.module.css */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}

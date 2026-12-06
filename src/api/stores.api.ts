@@ -3,11 +3,19 @@
 import { supabase } from "../config/supabaseClient";
 import type { Store } from "../types";
 
-// Obtener todas las tiendas
+export interface StoreInput {
+  name: string;
+  address?: string;
+  city_id: number;
+}
+
+const STORE_SELECT = '*, cities (name)';
+
+// Obtener todas las tiendas (con el nombre de su ciudad)
 export const getStores = async (): Promise<Store[]> => {
   const { data, error } = await supabase
     .from('stores')
-    .select('*')
+    .select(STORE_SELECT)
     .order('name', { ascending: true });
 
   if (error) {
@@ -19,11 +27,11 @@ export const getStores = async (): Promise<Store[]> => {
 };
 
 // Crear una nueva tienda
-export const createStore = async (storeData: { name: string; address?: string }): Promise<Store> => {
+export const createStore = async (storeData: StoreInput): Promise<Store> => {
   const { data, error } = await supabase
     .from('stores')
     .insert([storeData])
-    .select()
+    .select(STORE_SELECT)
     .single();
 
   if (error) {
@@ -34,13 +42,13 @@ export const createStore = async (storeData: { name: string; address?: string })
   return data;
 };
 
-// --- AÑADIDO: Actualizar una tienda existente ---
-export const updateStore = async (id: string, storeData: { name: string; address?: string }): Promise<Store> => {
+// Actualizar una tienda existente
+export const updateStore = async (id: string, storeData: StoreInput): Promise<Store> => {
   const { data, error } = await supabase
     .from('stores')
     .update(storeData)
     .eq('id', id)
-    .select()
+    .select(STORE_SELECT)
     .single();
 
   if (error) {

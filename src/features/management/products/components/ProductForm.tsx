@@ -4,9 +4,10 @@ import { Controller, useForm, type SubmitHandler, useFieldArray } from 'react-ho
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { getProductDetails } from '../../../../api/products.api';
-import { useCategories, useStores, useUpsertProduct } from '../../../../hooks/queries';
-import type { ProductWithDetails } from '../../../../types';
+import { useCategories, useStores, useUnits, useUpsertProduct } from '../../../../hooks/queries';
+import type { ProductType, ProductWithDetails } from '../../../../types';
 import { getErrorMessage } from '../../../../lib/errors';
+import { PRODUCT_TYPE_DESCRIPTIONS, PRODUCT_TYPE_LABELS } from '../../../../lib/labels';
 import { cx } from '../../../../lib/cx';
 import { Field } from '../../../../components/ui/Field';
 import { Input } from '../../../../components/ui/Input';
@@ -29,10 +30,29 @@ interface StorePriceField {
 interface ProductFormData {
   name: string;
   description: string;
+  /** 0 = sin categoría (solo permitido en productos de solo almacén) */
   category_id: number;
+  product_type: ProductType;
+  /** Presentación, como texto para el selector ('' = sin elegir) */
+  unit_id: string;
   imageFile?: FileList;
   storePrices: StorePriceField[];
 }
+
+const PRODUCT_TYPE_ICONS: Record<ProductType, string> = {
+  venta: 'bx-store-alt',
+  almacen: 'bx-package',
+  venta_almacen: 'bx-transfer-alt',
+};
+
+const PRODUCT_TYPE_OPTIONS: SelectOption<ProductType>[] = (['venta', 'almacen', 'venta_almacen'] as const).map(
+  (type) => ({
+    value: type,
+    label: PRODUCT_TYPE_LABELS[type],
+    description: PRODUCT_TYPE_DESCRIPTIONS[type],
+    icon: PRODUCT_TYPE_ICONS[type],
+  })
+);
 
 interface ProductFormProps {
   productToEdit: ProductWithDetails | null;
@@ -42,18 +62,22 @@ interface ProductFormProps {
 }
 
 export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFormProps) => {
-  const { register, handleSubmit, reset, control, watch, setValue, formState: { errors, isSubmitting } } = useForm<ProductFormData>();
+  const { register, handleSubmit, reset, control, watch, setValue, getValues, formState: { errors, isSubmitting } } = useForm<ProductFormData>();
   const { fields, append, remove } = useFieldArray({ control, name: 'storePrices' });
   const upsertProduct = useUpsertProduct();
 
   const { data: categories = [] } = useCategories();
   const { data: allStores = [] } = useStores();
+  const { data: units = [], isLoading: unitsLoading } = useUnits();
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const watchStorePrices = watch('storePrices') ?? [];
   const watchImageFile = watch('imageFile');
+  const productType = watch('product_type') ?? 'venta';
+  const sellsInStores = productType !== 'almacen';
+  const tracksInventory = productType !== 'venta';
 
   useEffect(() => {
     if (watchImageFile && watchImageFile.length > 0) {
@@ -83,7 +107,9 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
           reset({
             name: detailed.name,
             description: detailed.description || '',
-            category_id: detailed.category_id,
+            category_id: detailed.category_id ?? 0,
+            product_type: detailed.product_type ?? 'venta',
+            unit_id: detailed.unit_id ? String(detailed.unit_id) : '',
             storePrices: detailed.store_products.map((link) => ({
               store_id: link.store_id,
               price: link.price,
@@ -99,15 +125,33 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
     if (productToEdit) {
       loadAndPopulateForm(productToEdit);
     } else {
-      reset({ name: '', description: '', category_id: 0, storePrices: [] });
+      reset({ name: '', description: '', category_id: 0, product_type: 'venta', unit_id: '', storePrices: [] });
     }
     setSelectedFileName(null);
   }, [productToEdit, reset]);
 
+  /* En productos de solo almacén la categoría es opcional: se puede dejar vacía */
   const categoryOptions = useMemo<SelectOption[]>(
-    () => categories.map((category) => ({ value: String(category.id), label: category.name, icon: 'bx-category' })),
-    [categories]
+    () => [
+      ...(sellsInStores ? [] : [{ value: '0', label: 'Sin categoría', icon: 'bx-minus' }]),
+      ...categories.map((category) => ({ value: String(category.id), label: category.name, icon: 'bx-category' })),
+    ],
+    [categories, sellsInStores]
   );
+
+  const unitOptions = useMemo<SelectOption[]>(
+    () =>
+      units.map((unit) => ({
+        value: String(unit.id),
+        label: unit.name,
+        description: unit.factor === 1 ? 'Se cuenta de a uno' : `${unit.factor} unidades`,
+        icon: 'bx-cube',
+      })),
+    [units]
+  );
+
+  /* Tiendas que perdería al pasarlo a solo almacén */
+  const storesToRemove = !sellsInStores ? fields.length : 0;
 
   const handleStoreCheckboxChange = (storeId: string, isChecked: boolean) => {
     const idx = fields.findIndex((f) => f.store_id === storeId);
@@ -125,14 +169,17 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
 
   const onSubmit: SubmitHandler<ProductFormData> = async (data) => {
     try {
+      const type = data.product_type ?? 'venta';
       await upsertProduct.mutateAsync({
         data: {
           name: data.name,
           description: data.description,
-          category_id: data.category_id,
+          category_id: data.category_id > 0 ? data.category_id : null,
+          product_type: type,
+          unit_id: type !== 'venta' && data.unit_id ? Number(data.unit_id) : null,
           imageFile: data.imageFile?.[0],
           image_url: productToEdit?.image_url,
-          storePrices: (data.storePrices ?? []).map((sp) => ({
+          storePrices: (type === 'almacen' ? [] : data.storePrices ?? []).map((sp) => ({
             store_id: sp.store_id,
             price: sp.price,
             is_active: sp.is_active ?? true,
@@ -174,12 +221,83 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
             />
           </Field>
 
-          <Field label="Categoría" htmlFor="product-category" error={errors.category_id?.message} required>
+          <div className={styles.pair}>
+            <Field label="Tipo de producto" htmlFor="product-type" error={errors.product_type?.message} required>
+              <Controller
+                name="product_type"
+                control={control}
+                rules={{ required: 'El tipo es obligatorio' }}
+                render={({ field }) => (
+                  <SearchableSelect
+                    ref={field.ref}
+                    value={field.value}
+                    options={PRODUCT_TYPE_OPTIONS}
+                    searchable={false}
+                    label="Tipo de producto"
+                    placeholder="Selecciona el tipo"
+                    onBlur={field.onBlur}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </Field>
+
+            {tracksInventory && (
+              <Field
+                label="Presentación"
+                htmlFor="product-unit"
+                error={errors.unit_id?.message}
+                hint="Admite fracciones, ej. 1.5 millares."
+                required
+              >
+                <Controller
+                  name="unit_id"
+                  control={control}
+                  rules={{
+                    validate: (value) =>
+                      getValues('product_type') === 'venta' || !!value || 'La presentación es obligatoria',
+                  }}
+                  render={({ field }) => (
+                    <SearchableSelect
+                      ref={field.ref}
+                      value={field.value}
+                      options={unitOptions}
+                      loading={unitsLoading}
+                      searchable={false}
+                      label="Presentación"
+                      placeholder="Unidad, docena, ciento…"
+                      onBlur={field.onBlur}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+              </Field>
+            )}
+          </div>
+
+          {storesToRemove > 0 && (
+            <p className={styles.typeWarning} role="status">
+              <i className="bx bx-info-circle" aria-hidden="true" />
+              Al guardar se quitarán sus precios en {storesToRemove}{' '}
+              {storesToRemove === 1 ? 'tienda' : 'tiendas'} y dejará de aparecer en el punto de venta.
+            </p>
+          )}
+
+          <Field
+            label="Categoría"
+            htmlFor="product-category"
+            error={errors.category_id?.message}
+            hint={sellsInStores ? undefined : 'Opcional en productos de solo almacén.'}
+            required={sellsInStores}
+          >
             <Controller
               name="category_id"
               control={control}
               rules={{
-                validate: (value) => (typeof value === 'number' && value > 0) || 'La categoría es obligatoria',
+                validate: (value) =>
+                  getValues('product_type') === 'almacen' ||
+                  (typeof value === 'number' && value > 0) ||
+                  'La categoría es obligatoria',
               }}
               render={({ field }) => (
                 <SearchableSelect
@@ -243,76 +361,84 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
         </Field>
       </div>
 
-      <fieldset className={styles.stores}>
-        <legend className={styles.storesLegend}>Tiendas y precios</legend>
-        <p className={styles.storesHelp}>
-          Desmarcar una tienda borra su precio. Si solo quieres que no aparezca en el
-          Punto de Venta, apaga “Visible en POS”.
+      {!sellsInStores ? (
+        <p className={styles.noStores}>
+          <i className="bx bx-package" aria-hidden="true" />
+          Los productos de solo almacén no se venden: no llevan precio por tienda ni aparecen en el
+          punto de venta.
         </p>
+      ) : (
+        <fieldset className={styles.stores}>
+          <legend className={styles.storesLegend}>Tiendas y precios</legend>
+          <p className={styles.storesHelp}>
+            Desmarcar una tienda borra su precio. Si solo quieres que no aparezca en el
+            Punto de Venta, apaga “Visible en POS”.
+          </p>
 
-        <div className={styles.storeGrid}>
-          {allStores.map((store) => {
-            const fieldIndex = fields.findIndex((f) => f.store_id === store.id);
-            const isChecked = fieldIndex !== -1;
-            const isActive = isChecked ? (watchStorePrices[fieldIndex]?.is_active ?? true) : true;
-            const priceError = isChecked ? errors.storePrices?.[fieldIndex]?.price : undefined;
+          <div className={styles.storeGrid}>
+            {allStores.map((store) => {
+              const fieldIndex = fields.findIndex((f) => f.store_id === store.id);
+              const isChecked = fieldIndex !== -1;
+              const isActive = isChecked ? (watchStorePrices[fieldIndex]?.is_active ?? true) : true;
+              const priceError = isChecked ? errors.storePrices?.[fieldIndex]?.price : undefined;
 
-            return (
-              <div
-                key={store.id}
-                className={cx(
-                  styles.storeCard,
-                  isChecked && styles.storeChecked,
-                  isChecked && !isActive && styles.storeHidden
-                )}
-              >
-                <Checkbox
-                  id={`store-check-${store.id}`}
-                  checked={isChecked}
-                  onChange={(e) => handleStoreCheckboxChange(store.id, e.target.checked)}
-                  label={store.name}
-                  description={store.address ?? undefined}
-                  className={styles.storeCheck}
-                />
+              return (
+                <div
+                  key={store.id}
+                  className={cx(
+                    styles.storeCard,
+                    isChecked && styles.storeChecked,
+                    isChecked && !isActive && styles.storeHidden
+                  )}
+                >
+                  <Checkbox
+                    id={`store-check-${store.id}`}
+                    checked={isChecked}
+                    onChange={(e) => handleStoreCheckboxChange(store.id, e.target.checked)}
+                    label={store.name}
+                    description={store.address ?? undefined}
+                    className={styles.storeCheck}
+                  />
 
-                {isChecked && (
-                  <div className={styles.storeBody}>
-                    <div className={styles.priceField}>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        inputMode="decimal"
-                        prefixText="S/"
-                        placeholder="0.00"
-                        aria-label={`Precio en ${store.name}`}
-                        invalid={!!priceError}
-                        {...register(`storePrices.${fieldIndex}.price`, {
-                          required: 'Precio es obligatorio',
-                          valueAsNumber: true,
-                          min: 0,
-                        })}
+                  {isChecked && (
+                    <div className={styles.storeBody}>
+                      <div className={styles.priceField}>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          inputMode="decimal"
+                          prefixText="S/"
+                          placeholder="0.00"
+                          aria-label={`Precio en ${store.name}`}
+                          invalid={!!priceError}
+                          {...register(`storePrices.${fieldIndex}.price`, {
+                            required: 'Precio es obligatorio',
+                            valueAsNumber: true,
+                            min: 0,
+                          })}
+                        />
+                        {priceError && (
+                          <p className={styles.priceError} role="alert">
+                            <i className="bx bx-error-circle" aria-hidden="true" />
+                            {priceError.message || 'Precio inválido'}
+                          </p>
+                        )}
+                      </div>
+                      <Switch
+                        size="sm"
+                        checked={isActive}
+                        onChange={(value) => handleActiveChange(fieldIndex, value)}
+                        label={isActive ? 'Visible en POS' : 'Oculto en POS'}
                       />
-                      {priceError && (
-                        <p className={styles.priceError} role="alert">
-                          <i className="bx bx-error-circle" aria-hidden="true" />
-                          {priceError.message || 'Precio inválido'}
-                        </p>
-                      )}
                     </div>
-                    <Switch
-                      size="sm"
-                      checked={isActive}
-                      onChange={(value) => handleActiveChange(fieldIndex, value)}
-                      label={isActive ? 'Visible en POS' : 'Oculto en POS'}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {errors.storePrices?.message && <p className={styles.storesError}>{errors.storePrices.message}</p>}
-      </fieldset>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {errors.storePrices?.message && <p className={styles.storesError}>{errors.storePrices.message}</p>}
+        </fieldset>
+      )}
 
       <FormActions>
         {onCancel && (

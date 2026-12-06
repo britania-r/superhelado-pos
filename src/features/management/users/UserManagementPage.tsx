@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import type { Profile } from '../../../types';
-import { useStores, useProfiles, useDeleteUser } from '../../../hooks/queries';
+import type { Profile, Role } from '../../../types';
+import { useStores, useProfiles, useDeleteUser, useWarehouses } from '../../../hooks/queries';
 import { getDeleteErrorMessage } from '../../../lib/errors';
 import { ROLE_LABELS } from '../../../lib/labels';
 import { Modal } from '../../../components/ui/Modal';
@@ -19,6 +19,12 @@ import { UserForm } from './components/UserForm';
 import styles from './UserManagementPage.module.css';
 
 const displayName = (user: Profile) => user.full_name || user.email || 'Sin nombre';
+
+const ROLE_BADGES: Record<Role, { tone: 'brand' | 'accent' | 'success'; icon: string }> = {
+  admin: { tone: 'brand', icon: 'bx-shield-quarter' },
+  vendedor: { tone: 'accent', icon: 'bx-user' },
+  almacenero: { tone: 'success', icon: 'bx-package' },
+};
 
 /* Avatar, nombre y correo en una sola celda (en celular es el título de la tarjeta) */
 const UserCell = ({ user }: { user: Profile }) => (
@@ -38,14 +44,22 @@ export const UserManagementPage = () => {
 
   const { data: users = [], isLoading, error, refetch } = useProfiles();
   const { data: stores = [], isLoading: storesLoading } = useStores();
+  const { data: warehouses = [], isLoading: warehousesLoading } = useWarehouses();
   const deleteUser = useDeleteUser();
 
   const columns = useMemo<DataTableColumn<Profile>[]>(() => {
     const storeNames = new Map(stores.map((store) => [store.id, store.name]));
+    const warehouseNames = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.name]));
 
-    const renderStore = (user: Profile) => {
-      if (user.store_id) return storeNames.get(user.store_id) ?? 'Desconocida';
+    /* Vendedor: su tienda · Almacenero: su almacén · Admin: todo */
+    const renderAssignment = (user: Profile) => {
       if (user.role === 'admin') return <span className={styles.muted}>Todas las tiendas</span>;
+      if (user.role === 'almacenero' && user.warehouse_id) {
+        return warehouseNames.get(user.warehouse_id) ?? 'Almacén desconocido';
+      }
+      if (user.role === 'vendedor' && user.store_id) {
+        return storeNames.get(user.store_id) ?? 'Tienda desconocida';
+      }
       return <Badge tone="warning" icon="bx-error">Sin asignar</Badge>;
     };
 
@@ -61,21 +75,18 @@ export const UserManagementPage = () => {
         key: 'role',
         header: 'Rol',
         render: (user) => (
-          <Badge
-            tone={user.role === 'admin' ? 'brand' : 'accent'}
-            icon={user.role === 'admin' ? 'bx-shield-quarter' : 'bx-user'}
-          >
+          <Badge tone={ROLE_BADGES[user.role].tone} icon={ROLE_BADGES[user.role].icon}>
             {ROLE_LABELS[user.role]}
           </Badge>
         ),
       },
       {
-        key: 'store',
-        header: 'Tienda',
-        render: renderStore,
+        key: 'assignment',
+        header: 'Asignado a',
+        render: renderAssignment,
       },
     ];
-  }, [stores]);
+  }, [stores, warehouses]);
 
   const handleOpenCreateModal = () => {
     setEditingUser(null);
@@ -139,7 +150,7 @@ export const UserManagementPage = () => {
           columns={columns}
           rows={users}
           rowKey={(user) => user.id}
-          loading={isLoading || storesLoading}
+          loading={isLoading || storesLoading || warehousesLoading}
           actions={(user) => (
             <>
               <IconButton
@@ -181,7 +192,7 @@ export const UserManagementPage = () => {
         title={editingUser ? 'Editar usuario' : 'Nuevo usuario'}
         description={
           editingUser
-            ? 'Cambia el nombre, el rol o la tienda asignada.'
+            ? 'Cambia el nombre, el rol, la tienda o el almacén asignado.'
             : 'Podrá ingresar con este correo y la contraseña temporal.'
         }
       >

@@ -1,10 +1,14 @@
+// src/api/profiles.api.ts
+
 import { supabase } from "../config/supabaseClient";
-import type { Profile } from "../types";
+import type { Profile, Role } from "../types";
+
+const PROFILE_SELECT = 'id, email, full_name, role, store_id, warehouse_id';
 
 export const getProfile = async (userId: string): Promise<Profile | null> => {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, email, full_name, role, store_id')
+    .select(PROFILE_SELECT)
     .eq('id', userId)
     .single();
 
@@ -18,7 +22,7 @@ export const getProfile = async (userId: string): Promise<Profile | null> => {
 export const getAllProfilesForAdmin = async (): Promise<Profile[]> => {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, email, full_name, role, store_id')
+    .select(PROFILE_SELECT)
     .order('full_name', { ascending: true });
 
   if (error) {
@@ -32,14 +36,18 @@ export interface CreateUserData {
   email: string;
   password: string;
   full_name: string;
-  role: 'admin' | 'vendedor';
+  role: Role;
+  /** Solo vendedores */
   store_id?: string | null;
+  /** Solo almaceneros */
+  warehouse_id?: number | null;
 }
 
 export interface UpdateProfileData {
   full_name?: string;
-  role?: 'admin' | 'vendedor';
+  role?: Role;
   store_id?: string | null;
+  warehouse_id?: number | null;
 }
 
 export const createNewUser = async (userData: CreateUserData): Promise<Profile> => {
@@ -56,7 +64,8 @@ export const createNewUser = async (userData: CreateUserData): Promise<Profile> 
       password: userData.password,
       full_name: userData.full_name,
       role: userData.role,
-      store_id: userData.store_id,
+      store_id: userData.store_id ?? null,
+      warehouse_id: userData.warehouse_id ?? null,
     },
   });
 
@@ -77,7 +86,7 @@ export const updateProfile = async (userId: string, profileData: UpdateProfileDa
     .from('profiles')
     .update(profileData)
     .eq('id', userId)
-    .select('id, email, full_name, role, store_id')
+    .select(PROFILE_SELECT)
     .single();
 
   if (error) {

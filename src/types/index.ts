@@ -5,24 +5,61 @@ export type LoginData = {
   password: string;
 };
 
+export type Role = 'admin' | 'vendedor' | 'almacenero';
+
 export type Profile = {
   id: string;
   /** Lo traen las consultas de profiles.api (select id, email, full_name…) */
   email?: string | null;
   full_name: string | null;
-  role: 'admin' | 'vendedor';
+  role: Role;
+  /** Solo vendedores */
   store_id: string | null;
+  /** Solo almaceneros */
+  warehouse_id: number | null;
   stores?: {
     name: string;
   } | null;
+};
+
+export type City = {
+  id: number;
+  name: string;
+  is_active: boolean;
+  created_at?: string;
 };
 
 export type Store = {
   id: string;
   name: string;
   address: string | null;
+  city_id: number;
+  cities?: { name: string } | null;
   created_at?: string;
 };
+
+export type Warehouse = {
+  id: number;
+  name: string;
+  city_id: number;
+  address: string | null;
+  is_active: boolean;
+  cities?: { name: string } | null;
+  created_at?: string;
+};
+
+/** Presentación de un producto de inventario. El stock se guarda en unidades. */
+export type Unit = {
+  id: number;
+  name: string;
+  plural: string;
+  abbreviation: string;
+  /** Unidades que tiene la presentación (docena = 12) */
+  factor: number;
+};
+
+/** venta: solo POS · almacen: solo inventario · venta_almacen: ambos */
+export type ProductType = 'venta' | 'almacen' | 'venta_almacen';
 
 export type Category = {
   id: number;
@@ -36,7 +73,11 @@ export type Product = {
   name: string;
   description: string | null;
   image_url: string | null;
-  category_id: number;
+  /** null solo en productos de solo almacén */
+  category_id: number | null;
+  product_type: ProductType;
+  /** Presentación; null en productos solo de venta */
+  unit_id: number | null;
   created_at?: string;
 };
 
@@ -55,6 +96,8 @@ export type ProductWithDetails = Product & {
   categories: {
     name: string;
   } | null;
+  /** La traen la gestión y el detalle (no el POS) */
+  units?: Unit | null;
   store_products: StoreProductLink[];
 };
 

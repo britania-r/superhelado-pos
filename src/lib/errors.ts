@@ -13,6 +13,8 @@ const IN_USE_REASONS: Record<string, string> = {
   store_products: 'tiene productos asignados',
   products: 'tiene productos asignados',
   cash_shifts: 'tiene cajas registradas',
+  stores: 'tiene tiendas asignadas',
+  warehouses: 'tiene almacenes asignados',
 };
 
 /** Texto para el toast cuando falla un eliminar */
@@ -24,3 +26,6 @@ export const getDeleteErrorMessage = (err: unknown, itemName: string) => {
   const reason = (table && IN_USE_REASONS[table]) || 'está en uso en otros registros';
   return `No se puede eliminar ${itemName}: ${reason}.`;
 };
+
+/** Nombre repetido (índice único): Postgres responde "duplicate key value…" */
+export const isDuplicateError = (err: unknown) => getErrorMessage(err).includes('duplicate key');

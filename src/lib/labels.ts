@@ -1,12 +1,35 @@
 // src/lib/labels.ts
 
-import type { Profile } from '../types';
+import type { ProductType, Role, Unit } from '../types';
 
 /* Textos para mostrar en pantalla (los valores de la BD no cambian) */
-export const ROLE_LABELS: Record<Profile['role'], string> = {
+export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrador',
   vendedor: 'Vendedor',
+  almacenero: 'Almacenero',
 };
+
+export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
+  venta: 'Venta',
+  almacen: 'Almacén',
+  venta_almacen: 'Venta y almacén',
+};
+
+export const PRODUCT_TYPE_DESCRIPTIONS: Record<ProductType, string> = {
+  venta: 'Solo se vende en el punto de venta',
+  almacen: 'Solo se controla en inventario; no se vende',
+  venta_almacen: 'Se vende y también se controla en inventario',
+};
+
+/** ¿El producto se controla en inventario? */
+export const isInventoryProduct = (type: ProductType) => type !== 'venta';
+
+/** ¿El producto se vende en el punto de venta? */
+export const isSaleProduct = (type: ProductType) => type !== 'almacen';
+
+/** "Millar · 1000 u" (la unidad sola queda "Unidad") */
+export const describeUnit = (unit: Pick<Unit, 'name' | 'factor'>) =>
+  unit.factor === 1 ? unit.name : `${unit.name} · ${unit.factor} u`;
 
 /** "María Pérez López" → "MP" */
 export const getInitials = (name: string): string => {

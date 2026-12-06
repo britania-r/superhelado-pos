@@ -15,6 +15,9 @@ import {
   setStoreProductActive,
   type UpsertProductData,
 } from '../api/products.api';
+import { getCities, deleteCity } from '../api/cities.api';
+import { getWarehouses, deleteWarehouse } from '../api/warehouses.api';
+import { getUnits } from '../api/units.api';
 import type { ProductWithDetails } from '../types';
 
 // ─── Stores ───
@@ -30,6 +33,50 @@ export const useDeleteStore = () => {
   return useMutation({
     mutationFn: (id: string) => deleteStore(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['stores'] }),
+  });
+};
+
+// ─── Cities ───
+export const useCities = () => {
+  return useQuery({
+    queryKey: ['cities'],
+    queryFn: getCities,
+  });
+};
+
+export const useDeleteCity = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteCity(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['cities'] }),
+  });
+};
+
+// ─── Warehouses ───
+/* El admin recibe todos; un almacenero, solo el suyo */
+export const useWarehouses = (enabled = true) => {
+  return useQuery({
+    queryKey: ['warehouses'],
+    queryFn: getWarehouses,
+    enabled,
+  });
+};
+
+export const useDeleteWarehouse = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteWarehouse(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['warehouses'] }),
+  });
+};
+
+// ─── Units (presentaciones) ───
+/* Lista fija: casi nunca cambia */
+export const useUnits = () => {
+  return useQuery({
+    queryKey: ['units'],
+    queryFn: getUnits,
+    staleTime: Infinity,
   });
 };
 

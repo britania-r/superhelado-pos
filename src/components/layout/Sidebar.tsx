@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useUserStore } from '../../store/userStore';
-import { useStores } from '../../hooks/queries';
+import { useStores, useWarehouses } from '../../hooks/queries';
 import { cx } from '../../lib/cx';
 import { ROLE_LABELS, getInitials } from '../../lib/labels';
+import { getHomePath } from '../../lib/roles';
 import { Logo } from '../ui/Logo';
 import { IconButton } from '../ui/IconButton';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -26,6 +28,8 @@ export const Sidebar = ({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
   const logout = useUserStore((state) => state.logout);
   const { profile, isLoading: isProfileLoading } = useUserStore();
   const { data: stores = [] } = useStores();
+  const { data: warehouses = [] } = useWarehouses(profile?.role === 'almacenero');
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
@@ -41,6 +45,8 @@ export const Sidebar = ({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
     setIsLoggingOut(true);
     try {
       await logout();
+      // Lo que vio este usuario no debe quedar en memoria para el siguiente
+      queryClient.clear();
       navigate('/login');
       toast.success('Sesión cerrada con éxito.');
     } catch (error) {
@@ -58,7 +64,10 @@ export const Sidebar = ({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
   const storeLabel =
     profile?.role === 'admin'
       ? 'Todas las tiendas'
-      : stores.find((store) => store.id === profile?.store_id)?.name ?? 'Sin tienda';
+      : profile?.role === 'almacenero'
+        ? warehouses.find((warehouse) => warehouse.id === profile.warehouse_id)?.name ?? 'Sin almacén'
+        : stores.find((store) => store.id === profile?.store_id)?.name ?? 'Sin tienda';
+  const homePath = profile ? getHomePath(profile.role) : '/';
 
   return (
     <aside
@@ -68,7 +77,7 @@ export const Sidebar = ({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
     >
       {/* ── Marca ── */}
       <div className={styles.header}>
-        <NavLink to="/" className={styles.brand} onClick={onCloseMobile} aria-label="Ir al punto de venta">
+        <NavLink to={homePath} className={styles.brand} onClick={onCloseMobile} aria-label="Ir al inicio">
           <span className={styles.logoSign}>
             <Logo variant="full" className={styles.logoFull} alt="" />
             <Logo variant="mark" className={styles.logoMark} alt="" />

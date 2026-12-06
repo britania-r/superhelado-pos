@@ -24,6 +24,13 @@ const COLUMNS: DataTableColumn<Store>[] = [
     render: (store) => store.name,
   },
   {
+    key: 'city',
+    header: 'Ciudad',
+    width: '18%',
+    fallback: 'Sin ciudad',
+    render: (store) => store.cities?.name,
+  },
+  {
     key: 'address',
     header: 'Dirección',
     muted: true,
@@ -148,7 +155,7 @@ export const StoreManagementPage = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         title={editingStore ? 'Editar tienda' : 'Nueva tienda'}
-        description="Cada tienda tiene sus propios vendedores y precios."
+        description="Cada tienda tiene sus propios vendedores y precios, y recibe mercadería de los almacenes de su ciudad."
       >
         <StoreForm
           storeToEdit={editingStore}

@@ -29,11 +29,24 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Almacén',
+    items: [
+      { path: '/warehouse', icon: 'bx-package', label: 'Salidas por armar', roles: ACCESS.warehouse },
+    ],
+  },
+  {
+    label: 'Inventario',
+    items: [
+      { path: '/inventory/warehouses', icon: 'bx-building-house', label: 'Almacenes', roles: ACCESS.admin },
+    ],
+  },
+  {
     label: 'Gestión',
     items: [
       { path: '/management/products', icon: 'bx-package', label: 'Productos', roles: ACCESS.admin },
       { path: '/management/categories', icon: 'bx-category', label: 'Categorías', roles: ACCESS.admin },
       { path: '/management/stores', icon: 'bx-store-alt', label: 'Tiendas', roles: ACCESS.admin },
+      { path: '/management/cities', icon: 'bx-map', label: 'Ciudades', roles: ACCESS.admin },
       { path: '/management/users', icon: 'bx-group', label: 'Usuarios', roles: ACCESS.admin },
       { path: '/management/payment-methods', icon: 'bx-credit-card', label: 'Métodos de pago', roles: ACCESS.admin },
     ],

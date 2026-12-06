@@ -1,12 +1,13 @@
 // src/api/products.api.ts
 import { supabase } from '../config/supabaseClient';
-import type { Product, ProductWithDetails } from '../types';
+import type { ProductType, ProductWithDetails } from '../types';
 
 /* Producto con su categoría y TODAS sus tiendas (activas o no).
    Lo usan la gestión y el detalle. */
 const PRODUCT_WITH_STORES_SELECT = `
   *,
   categories (name),
+  units (id, name, plural, abbreviation, factor),
   store_products (store_id, price, is_active, stores (name))
 `;
 
@@ -79,7 +80,10 @@ export const deleteProduct = async (id: string) => {
   }
 };
 
-// 5. Crear o Actualizar un producto (Upsert)
+// 5. Crear o actualizar un producto.
+//    La imagen se sube primero a Storage; después la base guarda el producto
+//    y sus precios por tienda en UNA sola operación (save_product): si algo
+//    falla, no queda nada a medias.
 export interface StorePriceInput {
   store_id: string;
   price: number;
@@ -89,9 +93,14 @@ export interface StorePriceInput {
 export interface UpsertProductData {
   name: string;
   description?: string | null;
-  category_id: number;
+  /** null solo en productos de solo almacén */
+  category_id: number | null;
+  product_type: ProductType;
+  /** Presentación; se ignora en productos solo de venta */
+  unit_id: number | null;
   imageFile?: File;
   image_url?: string | null; // Para pasar la URL existente
+  /** Vacío en productos de solo almacén */
   storePrices: StorePriceInput[];
 }
 
@@ -112,66 +121,30 @@ export const upsertProduct = async (productData: UpsertProductData, existingProd
     imageUrl = urlData.publicUrl;
   }
 
-  // Preparar los datos para la tabla 'products'
-  const productPayload: Omit<Product, 'id'> = {
-    name: productData.name,
-    description: productData.description || null,
-    category_id: productData.category_id,
-    image_url: imageUrl,
-  };
+  const sellsInStores = productData.product_type !== 'almacen';
 
-  // Crear o actualizar el producto
-  const { data: product, error: productError } = await supabase
-    .from('products')
-    .upsert(existingProductId ? { id: existingProductId, ...productPayload } : productPayload)
-    .select('id') // Solo necesitamos el ID para vincular los precios
-    .single();
+  const { data: productId, error } = await supabase.rpc('save_product', {
+    p_product_id: existingProductId ?? null,
+    p_data: {
+      name: productData.name,
+      description: productData.description || null,
+      category_id: productData.category_id || null,
+      image_url: imageUrl,
+      product_type: productData.product_type,
+      unit_id: productData.product_type === 'venta' ? null : productData.unit_id,
+      stores: sellsInStores
+        ? productData.storePrices.map((sp) => ({
+            store_id: sp.store_id,
+            price: sp.price,
+            is_active: sp.is_active,
+          }))
+        : [],
+    },
+  });
 
-  if (productError) throw new Error(`Error guardando producto: ${productError.message}`);
+  if (error) throw new Error(error.message);
 
-  // Sincronizar tiendas, precios y estado en 'store_products'.
-  // Primero se guardan las tiendas marcadas y DESPUÉS se quitan las desmarcadas:
-  // si algo falla a mitad de camino, el producto nunca se queda sin tiendas.
-
-  // 1. Upsert de las tiendas marcadas (crea las nuevas y actualiza precio/estado de las existentes)
-  if (productData.storePrices.length > 0) {
-    const storeRows = productData.storePrices.map((sp) => ({
-      product_id: product.id,
-      store_id: sp.store_id,
-      price: sp.price,
-      is_active: sp.is_active,
-    }));
-
-    const { error: upsertStoresError } = await supabase
-      .from('store_products')
-      .upsert(storeRows, { onConflict: 'store_id,product_id' });
-
-    if (upsertStoresError) {
-      throw new Error(`Error asignando precios por tienda: ${upsertStoresError.message}`);
-    }
-  }
-
-  // 2. Quitar solo las tiendas que se desmarcaron (aplica al editar)
-  if (existingProductId) {
-    const selectedStoreIds = productData.storePrices.map((sp) => sp.store_id);
-
-    let deleteQuery = supabase
-      .from('store_products')
-      .delete()
-      .eq('product_id', product.id);
-
-    if (selectedStoreIds.length > 0) {
-      deleteQuery = deleteQuery.not('store_id', 'in', `(${selectedStoreIds.join(',')})`);
-    }
-
-    const { error: deleteStoresError } = await deleteQuery;
-
-    if (deleteStoresError) {
-      throw new Error(`Error quitando tiendas desmarcadas: ${deleteStoresError.message}`);
-    }
-  }
-
-  return product;
+  return { id: productId as string };
 };
 
 // 6. Activar / desactivar un producto en una o varias tiendas.

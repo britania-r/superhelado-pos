@@ -4,8 +4,9 @@ import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useProducts, useStores, useDeleteProduct } from '../../../hooks/queries';
-import type { ProductWithDetails } from '../../../types';
+import type { ProductType, ProductWithDetails } from '../../../types';
 import { formatCurrency } from '../../../lib/formatters';
+import { PRODUCT_TYPE_LABELS } from '../../../lib/labels';
 import { getErrorMessage } from '../../../lib/errors';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
@@ -27,6 +28,15 @@ const PRODUCTS_PER_PAGE = 30;
 
 type StatusFilter = 'all' | 'visible' | 'hidden';
 
+type TypeFilter = 'all' | ProductType;
+
+const TYPE_OPTIONS: SelectOption<TypeFilter>[] = [
+  { value: 'all', label: 'Todos los tipos', icon: 'bx-filter-alt' },
+  { value: 'venta', label: PRODUCT_TYPE_LABELS.venta, icon: 'bx-store-alt' },
+  { value: 'almacen', label: PRODUCT_TYPE_LABELS.almacen, icon: 'bx-package' },
+  { value: 'venta_almacen', label: PRODUCT_TYPE_LABELS.venta_almacen, icon: 'bx-transfer-alt' },
+];
+
 /* Valor de "Todas las tiendas" en el selector (los ids de tienda son UUID) */
 const ALL_STORES = 'all';
 
@@ -42,11 +52,13 @@ const isVisibleInPos = (product: ProductWithDetails, storeId: string | null) =>
     ? product.store_products.some((sp) => sp.is_active)
     : product.store_products.some((sp) => sp.store_id === storeId && sp.is_active);
 
-/* ¿Está oculto? En la tienda filtrada, o en al menos una tienda (o sin tiendas) */
+/* ¿Está oculto? En la tienda filtrada, o en al menos una tienda (o sin tiendas).
+   Los de solo almacén no cuentan: no se venden, no están "ocultos". */
 const isHiddenInPos = (product: ProductWithDetails, storeId: string | null) =>
-  storeId === null
+  product.product_type !== 'almacen' &&
+  (storeId === null
     ? product.store_products.length === 0 || product.store_products.some((sp) => !sp.is_active)
-    : product.store_products.some((sp) => sp.store_id === storeId && !sp.is_active);
+    : product.store_products.some((sp) => sp.store_id === storeId && !sp.is_active));
 
 /* "S/ 4.50" o "S/ 4.50 – S/ 6.00" si cambia entre tiendas */
 const formatPriceRange = (prices: number[]) => {
@@ -63,6 +75,7 @@ export const ProductManagementPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStoreFilter, setSelectedStoreFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const listTopRef = useRef<HTMLDivElement>(null);
 
   const navigate = useNavigate();
@@ -80,13 +93,15 @@ export const ProductManagementPage = () => {
       );
       if (!matchesStore) return false;
 
+      if (typeFilter !== 'all' && product.product_type !== typeFilter) return false;
+
       if (statusFilter === 'visible' && !isVisibleInPos(product, selectedStoreFilter)) return false;
       if (statusFilter === 'hidden' && !isHiddenInPos(product, selectedStoreFilter)) return false;
 
       return product.name.toLowerCase().includes(lower) ||
         (product.description?.toLowerCase().includes(lower) ?? false);
     });
-  }, [allProducts, searchTerm, selectedStoreFilter, statusFilter]);
+  }, [allProducts, searchTerm, selectedStoreFilter, statusFilter, typeFilter]);
 
   const totalPages = useMemo(() => Math.ceil(filteredAndSearchedProducts.length / PRODUCTS_PER_PAGE), [filteredAndSearchedProducts.length]);
 
@@ -106,12 +121,14 @@ export const ProductManagementPage = () => {
     }
   };
 
-  const hasFilters = searchTerm !== '' || selectedStoreFilter !== null || statusFilter !== 'all';
+  const hasFilters =
+    searchTerm !== '' || selectedStoreFilter !== null || statusFilter !== 'all' || typeFilter !== 'all';
 
   const clearFilters = () => {
     setSearchTerm('');
     setSelectedStoreFilter(null);
     setStatusFilter('all');
+    setTypeFilter('all');
     setCurrentPage(1);
   };
 
@@ -157,6 +174,8 @@ export const ProductManagementPage = () => {
     /* Precio: con una tienda filtrada, su precio y estado;
        con "Todas las tiendas", el rango de precios y cuántas están ocultas */
     const renderPriceCell = (product: ProductWithDetails) => {
+      if (product.product_type === 'almacen') return <span className={styles.noPrice}>No se vende</span>;
+
       if (selectedStoreFilter) {
         const link = product.store_products.find((sp) => sp.store_id === selectedStoreFilter);
         if (!link) return null;
@@ -206,13 +225,20 @@ export const ProductManagementPage = () => {
         render: (product) => (
           <span className={styles.productCell}>
             <Thumbnail src={product.image_url} alt="" />
-            <button
-              type="button"
-              className={styles.productName}
-              onClick={() => navigate(`/management/products/${product.id}`)}
-            >
-              {product.name}
-            </button>
+            <span className={styles.productText}>
+              <button
+                type="button"
+                className={styles.productName}
+                onClick={() => navigate(`/management/products/${product.id}`)}
+              >
+                {product.name}
+              </button>
+              {product.product_type !== 'venta' && (
+                <Badge tone="accent" icon={product.product_type === 'almacen' ? 'bx-package' : 'bx-transfer-alt'}>
+                  {PRODUCT_TYPE_LABELS[product.product_type]}
+                </Badge>
+              )}
+            </span>
           </span>
         ),
       },
@@ -278,6 +304,17 @@ export const ProductManagementPage = () => {
           searchPlaceholder="Buscar tienda…"
           emptyMessage="No hay tiendas con ese nombre"
           className={styles.storeFilter}
+        />
+        <SearchableSelect
+          options={TYPE_OPTIONS}
+          value={typeFilter}
+          onChange={(value) => {
+            setTypeFilter(value);
+            setCurrentPage(1);
+          }}
+          searchable={false}
+          label="Tipo de producto"
+          className={styles.typeFilter}
         />
         <SegmentedControl
           options={STATUS_OPTIONS}
@@ -373,7 +410,7 @@ export const ProductManagementPage = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         title={editingProduct ? 'Editar producto' : 'Nuevo producto'}
-        description="Precio y visibilidad se configuran por tienda."
+        description="Define si se vende, si se controla en inventario o ambas cosas."
         size="lg"
       >
         <ProductForm

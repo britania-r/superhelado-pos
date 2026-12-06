@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { v2_getDailySalesByProduct, v2_getDailySalesByPaymentMethod } from '../../api/reports.api';
-import type { V2ReportSalesByProductResult, V2ReportSalesByPaymentMethodResult, Store } from '../../types';
+import type { V2ReportSalesByProductResult, V2ReportSalesByPaymentMethodResult, Store, Role } from '../../types';
 import toast from 'react-hot-toast';
 import { formatCurrency } from '../../lib/formatters';
 import { getErrorMessage } from '../../lib/errors';
@@ -28,7 +28,7 @@ const getTodayDateString = () => {
 interface Props {
   stores: Store[];
   defaultStoreId: string | null;
-  role: 'admin' | 'vendedor';
+  role: Role;
   onClose: () => void;
 }
 

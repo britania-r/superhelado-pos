@@ -378,8 +378,16 @@ export type StockRow = {
   unit_name: string;
   unit_plural: string;
   unit_factor: number;
+  /** Stock físico en el almacén */
   quantity: number;
-  updated_at: string;
+  /** En envíos en proceso que salen de este almacén */
+  committed_qty: number;
+  /** Stock − comprometido */
+  available_qty: number;
+  /** En envíos enviados que vienen hacia este almacén */
+  in_transit_qty: number;
+  /** null si solo hay mercadería en tránsito (aún sin stock aquí) */
+  updated_at: string | null;
 };
 
 /** Línea de un ingreso o ajuste. quantity en unidades (con signo en ajustes) */
@@ -446,4 +454,43 @@ export type StockAdjustmentDetail = Omit<StockAdjustment, 'stock_adjustment_item
 export type DocumentItemInput = {
   product_id: string;
   quantity: number;
+};
+
+/* ─── Envíos (fase 3) ─── */
+
+export type TransferStatus = 'en_proceso' | 'enviado' | 'confirmado' | 'anulado';
+
+type ProfileName = { full_name: string | null } | null;
+
+/** Línea de un envío: quantity = enviado; quantity_received = recibido (null hasta confirmar) */
+export type TransferItem = DocumentItem & {
+  quantity_received: number | null;
+};
+
+export type StockTransfer = {
+  id: number;
+  code: string;
+  status: TransferStatus;
+  origin_warehouse_id: number;
+  destination_warehouse_id: number;
+  note: string | null;
+  receive_note: string | null;
+  cancel_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  confirmed_at: string | null;
+  cancelled_at: string | null;
+  origin: DocumentWarehouse;
+  destination: DocumentWarehouse;
+  created: ProfileName;
+  sent: ProfileName;
+  confirmed: ProfileName;
+  cancelled: ProfileName;
+  /** En la lista llega como [{ count }] */
+  stock_transfer_items?: { count: number }[];
+};
+
+export type StockTransferDetail = Omit<StockTransfer, 'stock_transfer_items'> & {
+  stock_transfer_items: TransferItem[];
 };

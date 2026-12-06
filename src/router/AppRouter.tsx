@@ -22,6 +22,9 @@ import { EntryDetailPage } from '../features/inventory/entries/EntryDetailPage';
 import { AdjustmentListPage } from '../features/inventory/adjustments/AdjustmentListPage';
 import { AdjustmentFormPage } from '../features/inventory/adjustments/AdjustmentFormPage';
 import { AdjustmentDetailPage } from '../features/inventory/adjustments/AdjustmentDetailPage';
+import { TransferListPage } from '../features/inventory/transfers/TransferListPage';
+import { TransferFormPage } from '../features/inventory/transfers/TransferFormPage';
+import { TransferDetailPage } from '../features/inventory/transfers/TransferDetailPage';
 import { SaleManagementPage } from '../features/sales/SaleManagementPage';
 import { SaleDetailPage } from '../features/sales/SaleDetailPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -70,6 +73,10 @@ export const AppRouter = () => {
               <Route path="/inventory/adjustments" element={<AdjustmentListPage />} />
               <Route path="/inventory/adjustments/new" element={<AdjustmentFormPage />} />
               <Route path="/inventory/adjustments/:adjustmentId" element={<AdjustmentDetailPage />} />
+              <Route path="/inventory/transfers" element={<TransferListPage />} />
+              <Route path="/inventory/transfers/new" element={<TransferFormPage key="new" />} />
+              <Route path="/inventory/transfers/:transferId" element={<TransferDetailPage />} />
+              <Route path="/inventory/transfers/:transferId/edit" element={<TransferFormPage key="edit" />} />
             </Route>
           </Route>
         </Route>

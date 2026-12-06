@@ -40,6 +40,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/inventory/stock', icon: 'bx-box', label: 'Stock', roles: ACCESS.admin },
       { path: '/inventory/entries', icon: 'bx-log-in-circle', label: 'Ingresos', roles: ACCESS.admin },
       { path: '/inventory/adjustments', icon: 'bx-slider-alt', label: 'Ajustes', roles: ACCESS.admin },
+      { path: '/inventory/transfers', icon: 'bx-transfer', label: 'Envíos', roles: ACCESS.admin },
       { path: '/inventory/warehouses', icon: 'bx-building-house', label: 'Almacenes', roles: ACCESS.admin },
     ],
   },

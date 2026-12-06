@@ -7,6 +7,7 @@ import type { StockRow } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatQuantity } from '../../../lib/quantity';
 import { PRODUCT_TYPE_LABELS } from '../../../lib/labels';
+import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -21,13 +22,18 @@ const ALL = 'all';
 
 type ZeroFilter = 'with' | 'all';
 
+/** Presentación de la fila, para mostrar "5 cientos + 40 u · 540 u" */
+const unitOf = (row: StockRow) => ({ name: row.unit_name, plural: row.unit_plural, factor: row.unit_factor });
+
 const ZERO_OPTIONS: SegmentedOption<ZeroFilter>[] = [
   { value: 'with', label: 'Con stock' },
   { value: 'all', label: 'Todos' },
 ];
 
 /* Consulta simple del stock actual mientras se prueban los flujos.
-   El reporte de inventario completo (comprometido, en tránsito, kardex) viene después. */
+   Stock = lo que hay físicamente. Comprometido = reservado en envíos en proceso.
+   Disponible = stock − comprometido. En tránsito = enviado hacia este almacén.
+   El reporte de inventario completo (kardex, movimientos) viene después. */
 export const StockPage = () => {
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
   const [search, setSearch] = useState('');
@@ -53,7 +59,8 @@ export const StockPage = () => {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((row) => {
-      if (zeroFilter === 'with' && row.quantity <= 0) return false;
+      // "Con stock": tiene algo físico o algo en camino hacia aquí
+      if (zeroFilter === 'with' && row.quantity <= 0 && row.in_transit_qty <= 0) return false;
       return !term || row.product_name.toLowerCase().includes(term);
     });
   }, [rows, search, zeroFilter]);
@@ -62,7 +69,7 @@ export const StockPage = () => {
     {
       key: 'product',
       header: 'Producto',
-      width: '30%',
+      width: '24%',
       mobile: 'title',
       render: (row) => (
         <span className={styles.cellStack}>
@@ -89,16 +96,43 @@ export const StockPage = () => {
       key: 'stock',
       header: 'Stock',
       render: (row) => (
-        <span className={row.quantity > 0 ? styles.qtyStrong : styles.muted}>
-          {formatQuantity(row.quantity, { name: row.unit_name, plural: row.unit_plural, factor: row.unit_factor })}
+        <span className={row.quantity > 0 ? styles.qty : styles.muted}>{formatQuantity(row.quantity, unitOf(row))}</span>
+      ),
+    },
+    {
+      key: 'committed',
+      header: 'Comprometido',
+      render: (row) =>
+        row.committed_qty > 0 ? (
+          <span className={styles.qty}>{formatQuantity(row.committed_qty, unitOf(row))}</span>
+        ) : (
+          <span className={styles.muted}>—</span>
+        ),
+    },
+    {
+      key: 'available',
+      header: 'Disponible',
+      render: (row) => (
+        <span className={row.available_qty > 0 ? styles.qtyStrong : styles.muted}>
+          {formatQuantity(row.available_qty, unitOf(row))}
         </span>
       ),
+    },
+    {
+      key: 'transit',
+      header: 'En tránsito',
+      render: (row) =>
+        row.in_transit_qty > 0 ? (
+          <span className={cx(styles.qty, styles.positive)}>{formatQuantity(row.in_transit_qty, unitOf(row))}</span>
+        ) : (
+          <span className={styles.muted}>—</span>
+        ),
     },
     {
       key: 'updated',
       header: 'Último movimiento',
       muted: true,
-      render: (row) => formatDateTime(row.updated_at),
+      render: (row) => (row.updated_at ? formatDateTime(row.updated_at) : 'Sin movimientos'),
     },
   ];
 
@@ -171,7 +205,7 @@ export const StockPage = () => {
               title={rows.length === 0 ? 'Aún no hay stock' : 'Nada con esos filtros'}
               description={
                 rows.length === 0
-                  ? 'El stock aparece cuando registras ingresos.'
+                  ? 'El stock aparece cuando registras ingresos o recibes envíos.'
                   : 'Prueba con otro almacén o muestra también los productos en cero.'
               }
             />

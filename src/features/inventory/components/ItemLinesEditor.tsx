@@ -25,8 +25,12 @@ interface ItemLinesEditorProps {
   onChange: (lines: ItemLine[]) => void;
   /** Ajustes: cada línea suma o resta */
   withDirection?: boolean;
-  /** Stock actual por producto (unidades). Si se pasa, se muestra en cada línea. */
+  /** Stock por producto (unidades). Si se pasa, se muestra en cada línea. */
   stock?: Map<string, number>;
+  /** Cómo se llama ese stock en la ayuda: "Stock actual" o "Disponible" */
+  stockLabel?: string;
+  /** Las líneas nuevas suman o restan (envíos: restan del origen) */
+  newLineDirection?: LineDirection;
   /** Error por línea (key → mensaje) */
   errors?: Record<string, string>;
   disabled?: boolean;
@@ -42,6 +46,8 @@ export const ItemLinesEditor = ({
   onChange,
   withDirection = false,
   stock,
+  stockLabel = 'Stock actual',
+  newLineDirection = 'add',
   errors = {},
   disabled = false,
 }: ItemLinesEditorProps) => {
@@ -52,10 +58,10 @@ export const ItemLinesEditor = ({
 
   const removeLine = (key: string) => {
     const rest = lines.filter((line) => line.key !== key);
-    onChange(rest.length > 0 ? rest : [newLine()]);
+    onChange(rest.length > 0 ? rest : [newLine(newLineDirection)]);
   };
 
-  const addLine = () => onChange([...lines, newLine()]);
+  const addLine = () => onChange([...lines, newLine(newLineDirection)]);
 
   return (
     <div className={styles.editor}>
@@ -145,7 +151,7 @@ export const ItemLinesEditor = ({
                     )}
                     {product && current !== null && (
                       <span>
-                        Stock actual: {formatQuantity(current, product.units)}
+                        {stockLabel}: {formatQuantity(current, product.units)}
                         {remaining !== null && signedUnits !== 0 && (
                           remaining >= 0
                             ? <> → queda {formatQuantity(remaining, product.units)}</>

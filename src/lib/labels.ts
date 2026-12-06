@@ -1,6 +1,6 @@
 // src/lib/labels.ts
 
-import type { AdjustmentReason, ProductType, Role, Unit } from '../types';
+import type { AdjustmentReason, ProductType, Role, TransferStatus, Unit } from '../types';
 
 /* Textos para mostrar en pantalla (los valores de la BD no cambian) */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -43,6 +43,24 @@ export const ADJUSTMENT_REASON_DESCRIPTIONS: Record<AdjustmentReason, string> = 
   merma: 'Producto vencido, roto o perdido',
   conteo: 'El conteo en el almacén no coincide con el sistema',
   otro: 'Explica el motivo en la nota',
+};
+
+export const TRANSFER_STATUS_LABELS: Record<TransferStatus, string> = {
+  en_proceso: 'En proceso',
+  enviado: 'Enviado',
+  confirmado: 'Confirmado',
+  anulado: 'Anulado',
+};
+
+/** Tono e ícono del estado (para Badge) */
+export const TRANSFER_STATUS_BADGES: Record<
+  TransferStatus,
+  { tone: 'neutral' | 'brand' | 'accent' | 'success' | 'warning' | 'danger'; icon: string }
+> = {
+  en_proceso: { tone: 'warning', icon: 'bx-time-five' },
+  enviado: { tone: 'brand', icon: 'bx-send' },
+  confirmado: { tone: 'success', icon: 'bx-check-circle' },
+  anulado: { tone: 'neutral', icon: 'bx-x-circle' },
 };
 
 /** "María Pérez López" → "MP" */

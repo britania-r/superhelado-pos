@@ -2,19 +2,28 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
+  cancelTransfer,
+  confirmTransfer,
   createAdjustment,
   createEntry,
+  createTransfer,
   getAdjustment,
   getAdjustments,
   getEntries,
   getEntry,
   getInventoryProducts,
   getStock,
+  getTransfer,
+  getTransfers,
+  sendTransfer,
+  updateTransfer,
+  type ConfirmTransferInput,
   type CreateAdjustmentInput,
   type CreateEntryInput,
+  type TransferInput,
 } from '../api/inventory.api';
 
-/* Todo lo que cambia el stock refresca: stock, ingresos, ajustes y sus detalles */
+/* Todo lo que cambia el stock refresca: stock, ingresos, ajustes, envíos y sus detalles */
 const invalidateInventory = (qc: QueryClient) =>
   Promise.all([
     qc.invalidateQueries({ queryKey: ['inventory-stock'] }),
@@ -22,6 +31,8 @@ const invalidateInventory = (qc: QueryClient) =>
     qc.invalidateQueries({ queryKey: ['stock-entry'] }),
     qc.invalidateQueries({ queryKey: ['stock-adjustments'] }),
     qc.invalidateQueries({ queryKey: ['stock-adjustment'] }),
+    qc.invalidateQueries({ queryKey: ['stock-transfers'] }),
+    qc.invalidateQueries({ queryKey: ['stock-transfer'] }),
   ]);
 
 // ─── Productos de inventario ───
@@ -84,6 +95,62 @@ export const useCreateAdjustment = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateAdjustmentInput) => createAdjustment(input),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+// ─── Envíos ───
+export const useTransfers = () =>
+  useQuery({
+    queryKey: ['stock-transfers'],
+    queryFn: getTransfers,
+    staleTime: 0,
+  });
+
+export const useTransfer = (id: number | null) =>
+  useQuery({
+    queryKey: ['stock-transfer', id],
+    queryFn: () => getTransfer(id as number),
+    enabled: id !== null,
+    staleTime: 0,
+  });
+
+export const useCreateTransfer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TransferInput) => createTransfer(input),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useUpdateTransfer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: TransferInput }) => updateTransfer(id, input),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useSendTransfer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => sendTransfer(id),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useConfirmTransfer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: ConfirmTransferInput }) => confirmTransfer(id, input),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useCancelTransfer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => cancelTransfer(id, reason),
     onSuccess: () => invalidateInventory(qc),
   });
 };

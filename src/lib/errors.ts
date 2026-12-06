@@ -21,6 +21,8 @@ const IN_USE_REASONS: Record<string, string> = {
   stock_entry_items: 'figura en ingresos registrados',
   stock_adjustments: 'tiene ajustes registrados',
   stock_adjustment_items: 'figura en ajustes registrados',
+  stock_transfers: 'tiene envíos registrados',
+  stock_transfer_items: 'figura en envíos registrados',
 };
 
 /** Texto para el toast cuando falla un eliminar */

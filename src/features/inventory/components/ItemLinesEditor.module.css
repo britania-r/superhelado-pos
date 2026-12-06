@@ -1,0 +1,131 @@
+/* src/features/inventory/components/ItemLinesEditor.module.css */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Número · campos · quitar; la ayuda va en la fila de abajo */
+.line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px var(--space-sm);
+  padding: 10px 12px;
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+}
+
+.lineInvalid {
+  border-color: var(--danger-ink);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--bg-subtle);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.product {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.direction {
+  flex-shrink: 0;
+}
+
+.quantity {
+  display: flex;
+  flex: 0 1 220px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quantity > :first-child {
+  flex: 1;
+  min-width: 90px;
+}
+
+.unit {
+  min-width: 64px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.remove {
+  align-self: center;
+}
+
+.helper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  grid-column: 2 / -1;
+  min-height: 18px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.helper:empty {
+  display: none;
+}
+
+.helperError {
+  gap: 4px;
+  font-weight: 500;
+  color: var(--danger-ink);
+}
+
+/* ── Celular: cada campo a lo ancho ── */
+@media (max-width: 640px) {
+  .line {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    padding: 10px;
+  }
+
+  .product,
+  .quantity {
+    flex-basis: 100%;
+  }
+
+  .direction {
+    display: flex;
+    flex-basis: 100%;
+  }
+
+  .direction button {
+    flex: 1;
+  }
+}

@@ -69,11 +69,14 @@ export const deleteProduct = async (id: string) => {
   const { error } = await supabase.from('products').delete().eq('id', id);
 
   if (error) {
-    // 23503 = violación de llave foránea: el producto tiene ventas registradas
+    // 23503 = violación de llave foránea: el producto se usa en otro lado
     if (error.code === '23503') {
+      const usedInInventory = /inventory_|stock_/.test(error.message);
       throw new Error(
-        'Este producto tiene ventas registradas y no se puede eliminar. ' +
-        'Desactívalo en las tiendas para ocultarlo del Punto de Venta.'
+        usedInInventory
+          ? 'Este producto tiene movimientos de inventario y no se puede eliminar.'
+          : 'Este producto tiene ventas registradas y no se puede eliminar. ' +
+            'Desactívalo en las tiendas para ocultarlo del Punto de Venta.'
       );
     }
     throw new Error(error.message);

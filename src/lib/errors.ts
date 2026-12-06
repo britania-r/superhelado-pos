@@ -15,6 +15,12 @@ const IN_USE_REASONS: Record<string, string> = {
   cash_shifts: 'tiene cajas registradas',
   stores: 'tiene tiendas asignadas',
   warehouses: 'tiene almacenes asignados',
+  inventory_stock: 'tiene stock registrado',
+  inventory_movements: 'tiene movimientos de inventario',
+  stock_entries: 'tiene ingresos registrados',
+  stock_entry_items: 'figura en ingresos registrados',
+  stock_adjustments: 'tiene ajustes registrados',
+  stock_adjustment_items: 'figura en ajustes registrados',
 };
 
 /** Texto para el toast cuando falla un eliminar */

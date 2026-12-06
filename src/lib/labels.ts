@@ -1,6 +1,6 @@
 // src/lib/labels.ts
 
-import type { ProductType, Role, Unit } from '../types';
+import type { AdjustmentReason, ProductType, Role, Unit } from '../types';
 
 /* Textos para mostrar en pantalla (los valores de la BD no cambian) */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -30,6 +30,20 @@ export const isSaleProduct = (type: ProductType) => type !== 'almacen';
 /** "Millar · 1000 u" (la unidad sola queda "Unidad") */
 export const describeUnit = (unit: Pick<Unit, 'name' | 'factor'>) =>
   unit.factor === 1 ? unit.name : `${unit.name} · ${unit.factor} u`;
+
+export const ADJUSTMENT_REASON_LABELS: Record<AdjustmentReason, string> = {
+  error_registro: 'Error de registro',
+  merma: 'Merma o daño',
+  conteo: 'Conteo físico',
+  otro: 'Otro',
+};
+
+export const ADJUSTMENT_REASON_DESCRIPTIONS: Record<AdjustmentReason, string> = {
+  error_registro: 'Se registró una cantidad equivocada',
+  merma: 'Producto vencido, roto o perdido',
+  conteo: 'El conteo en el almacén no coincide con el sistema',
+  otro: 'Explica el motivo en la nota',
+};
 
 /** "María Pérez López" → "MP" */
 export const getInitials = (name: string): string => {

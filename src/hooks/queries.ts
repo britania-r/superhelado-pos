@@ -167,12 +167,13 @@ export const useDeleteCategory = () => {
    Así una caja abierta en OTRO dispositivo ve los cambios sin recargar. */
 const POS_REFETCH_INTERVAL_MS = 60_000;
 
-/* Refresca todo lo que muestra productos: gestión, detalle y POS (todas las tiendas).
+/* Refresca todo lo que muestra productos: gestión, detalle, POS (todas las tiendas) e inventario.
    ['pos-products'] invalida también ['pos-products', <cualquier tienda>]. */
 const invalidateProductQueries = (qc: QueryClient, productId?: string) =>
   Promise.all([
     qc.invalidateQueries({ queryKey: ['products'] }),
     qc.invalidateQueries({ queryKey: ['pos-products'] }),
+    qc.invalidateQueries({ queryKey: ['inventory-products'] }),
     productId ? qc.invalidateQueries({ queryKey: ['product', productId] }) : Promise.resolve(),
   ]);
 

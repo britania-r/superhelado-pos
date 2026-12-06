@@ -352,3 +352,98 @@ export type RptCashShift = {
   /** Ventas reales de esa tienda ese día */
   day_sales: number;
 };
+/* ─── Inventario (fase 2) ─── */
+
+export type AdjustmentReason = 'error_registro' | 'merma' | 'conteo' | 'otro';
+
+/** Producto que se controla en inventario, con su presentación */
+export type InventoryProduct = {
+  id: string;
+  name: string;
+  product_type: ProductType;
+  image_url: string | null;
+  unit_id: number;
+  units: Unit;
+};
+
+/** Fila de inv_stock(): saldo de un producto en un almacén (cantidades en unidades) */
+export type StockRow = {
+  warehouse_id: number;
+  warehouse_name: string;
+  city_name: string;
+  product_id: string;
+  product_name: string;
+  product_type: ProductType;
+  unit_id: number;
+  unit_name: string;
+  unit_plural: string;
+  unit_factor: number;
+  quantity: number;
+  updated_at: string;
+};
+
+/** Línea de un ingreso o ajuste. quantity en unidades (con signo en ajustes) */
+export type DocumentItem = {
+  id: number;
+  product_id: string;
+  unit_id: number;
+  quantity_in_unit: number;
+  quantity: number;
+  products: { name: string } | null;
+  units: Unit | null;
+};
+
+type DocumentWarehouse = {
+  name: string;
+  city_id: number;
+  cities: { name: string } | null;
+} | null;
+
+export type StockEntry = {
+  id: number;
+  code: string;
+  warehouse_id: number;
+  entry_date: string;
+  note: string | null;
+  created_at: string;
+  warehouses: DocumentWarehouse;
+  profiles: { full_name: string | null } | null;
+  /** En la lista llega como [{ count }] */
+  stock_entry_items?: { count: number }[];
+};
+
+export type StockEntryDetail = Omit<StockEntry, 'stock_entry_items'> & {
+  stock_entry_items: DocumentItem[];
+  /** Ajustes que corrigen este ingreso */
+  stock_adjustments: {
+    id: number;
+    code: string;
+    note: string | null;
+    created_at: string;
+    stock_adjustment_items: { product_id: string; quantity: number }[];
+  }[];
+};
+
+export type StockAdjustment = {
+  id: number;
+  code: string;
+  warehouse_id: number;
+  reason_type: AdjustmentReason;
+  note: string | null;
+  entry_id: number | null;
+  created_at: string;
+  warehouses: DocumentWarehouse;
+  profiles: { full_name: string | null } | null;
+  stock_entries: { code: string } | null;
+  stock_adjustment_items?: { count: number }[];
+};
+
+export type StockAdjustmentDetail = Omit<StockAdjustment, 'stock_adjustment_items'> & {
+  stock_adjustment_items: DocumentItem[];
+};
+
+/** Lo que se envía a create_stock_entry / create_stock_adjustment (cantidades en unidades) */
+export type DocumentItemInput = {
+  product_id: string;
+  quantity: number;
+};

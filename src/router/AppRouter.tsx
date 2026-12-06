@@ -15,6 +15,13 @@ import { UserManagementPage } from '../features/management/users/UserManagementP
 import { PaymentMethodManagementPage } from '../features/management/payment-methods/PaymentMethodManagementPage';
 import { WarehouseManagementPage } from '../features/inventory/warehouses/WarehouseManagementPage';
 import { WarehouseHomePage } from '../features/warehouse/WarehouseHomePage';
+import { StockPage } from '../features/inventory/stock/StockPage';
+import { EntryListPage } from '../features/inventory/entries/EntryListPage';
+import { EntryFormPage } from '../features/inventory/entries/EntryFormPage';
+import { EntryDetailPage } from '../features/inventory/entries/EntryDetailPage';
+import { AdjustmentListPage } from '../features/inventory/adjustments/AdjustmentListPage';
+import { AdjustmentFormPage } from '../features/inventory/adjustments/AdjustmentFormPage';
+import { AdjustmentDetailPage } from '../features/inventory/adjustments/AdjustmentDetailPage';
 import { SaleManagementPage } from '../features/sales/SaleManagementPage';
 import { SaleDetailPage } from '../features/sales/SaleDetailPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -56,6 +63,13 @@ export const AppRouter = () => {
               <Route path="/management/payment-methods" element={<PaymentMethodManagementPage />} />
 
               <Route path="/inventory/warehouses" element={<WarehouseManagementPage />} />
+              <Route path="/inventory/stock" element={<StockPage />} />
+              <Route path="/inventory/entries" element={<EntryListPage />} />
+              <Route path="/inventory/entries/new" element={<EntryFormPage />} />
+              <Route path="/inventory/entries/:entryId" element={<EntryDetailPage />} />
+              <Route path="/inventory/adjustments" element={<AdjustmentListPage />} />
+              <Route path="/inventory/adjustments/new" element={<AdjustmentFormPage />} />
+              <Route path="/inventory/adjustments/:adjustmentId" element={<AdjustmentDetailPage />} />
             </Route>
           </Route>
         </Route>

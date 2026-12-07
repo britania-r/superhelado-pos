@@ -31,7 +31,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Almacén',
     items: [
-      { path: '/warehouse', icon: 'bx-package', label: 'Salidas por armar', roles: ACCESS.warehouse },
+      { path: '/warehouse/dispatches', icon: 'bx-package', label: 'Salidas', roles: ACCESS.warehouse },
+      { path: '/warehouse/stock', icon: 'bx-box', label: 'Stock', roles: ACCESS.warehouse },
     ],
   },
   {
@@ -41,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/inventory/entries', icon: 'bx-log-in-circle', label: 'Ingresos', roles: ACCESS.admin },
       { path: '/inventory/adjustments', icon: 'bx-slider-alt', label: 'Ajustes', roles: ACCESS.admin },
       { path: '/inventory/transfers', icon: 'bx-transfer', label: 'Envíos', roles: ACCESS.admin },
+      { path: '/inventory/dispatches', icon: 'bx-export', label: 'Salidas', roles: ACCESS.admin },
       { path: '/inventory/warehouses', icon: 'bx-building-house', label: 'Almacenes', roles: ACCESS.admin },
     ],
   },

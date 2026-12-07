@@ -28,7 +28,7 @@ export const ACCESS: Record<'sales' | 'admin' | 'warehouse', readonly Role[]> = 
 const HOME_BY_ROLE: Record<Role, string> = {
   admin: '/',
   vendedor: '/',
-  almacenero: '/warehouse',
+  almacenero: '/warehouse/dispatches',
 };
 
 export const getHomePath = (role: Role): string => HOME_BY_ROLE[role] ?? '/';

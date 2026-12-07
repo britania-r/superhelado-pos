@@ -253,7 +253,7 @@ export const TransferFormPage = () => {
                 ? 'Elige el origen para ver lo disponible.'
                 : stockLoading
                   ? 'Cargando disponible…'
-                  : 'Disponible = stock − lo reservado en otros envíos en proceso.'}
+                  : 'Disponible = stock − lo reservado en envíos y salidas pendientes.'}
             </p>
           </header>
 

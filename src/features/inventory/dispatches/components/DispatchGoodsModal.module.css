@@ -1,0 +1,106 @@
+/* src/features/inventory/dispatches/components/DispatchGoodsModal.module.css */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Producto y enviado arriba; casillas; estado abajo */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+}
+
+.itemInvalid {
+  border-color: var(--danger-ink);
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--space-sm);
+}
+
+.name {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sent {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ok,
+.missing,
+.error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.ok {
+  color: var(--success-ink);
+}
+
+.missing {
+  color: var(--warning-ink);
+}
+
+.error {
+  color: var(--danger-ink);
+}
+
+.ok i,
+.missing i,
+.error i {
+  font-size: 14px;
+}
+
+.warning {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--warning-soft);
+  font-weight: 500;
+  color: var(--warning-ink);
+}
+
+.differenceBar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}

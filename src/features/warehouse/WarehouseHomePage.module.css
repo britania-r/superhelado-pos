@@ -1,0 +1,14 @@
+/* src/features/warehouse/WarehouseHomePage.module.css */
+
+/* Pestañas de estado: si no entran en el celular, se desplazan de lado */
+.tabs {
+  max-width: 100%;
+  margin-bottom: var(--space-md);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}

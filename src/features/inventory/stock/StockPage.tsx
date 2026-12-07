@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useStock } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
+import { useUserStore } from '../../../store/userStore';
 import type { StockRow } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatQuantity } from '../../../lib/quantity';
@@ -31,17 +32,27 @@ const ZERO_OPTIONS: SegmentedOption<ZeroFilter>[] = [
 ];
 
 /* Consulta simple del stock actual mientras se prueban los flujos.
-   Stock = lo que hay físicamente. Comprometido = reservado en envíos en proceso.
-   Disponible = stock − comprometido. En tránsito = enviado hacia este almacén.
+   Stock = lo que hay físicamente. Comprometido = reservado en envíos en proceso
+   y salidas por armar u observadas. Disponible = stock − comprometido.
+   En tránsito = enviado hacia este almacén.
+   El admin ve todos los almacenes; el almacenero, solo el suyo (/warehouse/stock).
    El reporte de inventario completo (kardex, movimientos) viene después. */
 export const StockPage = () => {
+  const { profile } = useUserStore();
+  const isWarehouseUser = profile?.role === 'almacenero';
+  const ownWarehouseId = profile?.warehouse_id ?? null;
+
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
   const [search, setSearch] = useState('');
   const [zeroFilter, setZeroFilter] = useState<ZeroFilter>('with');
 
-  const warehouseId = warehouseFilter === ALL ? null : Number(warehouseFilter);
-  const { data: rows = [], isLoading, isFetching, error, refetch } = useStock(warehouseId);
+  const warehouseId = isWarehouseUser ? ownWarehouseId : warehouseFilter === ALL ? null : Number(warehouseFilter);
+  const { data: rows = [], isLoading, isFetching, error, refetch } = useStock(
+    warehouseId,
+    !isWarehouseUser || ownWarehouseId !== null
+  );
   const { data: warehouses = [] } = useWarehouses();
+  const ownWarehouse = warehouses.find((warehouse) => warehouse.id === ownWarehouseId);
 
   const warehouseOptions = useMemo<SelectOption[]>(
     () => [
@@ -65,7 +76,7 @@ export const StockPage = () => {
     });
   }, [rows, search, zeroFilter]);
 
-  const columns: DataTableColumn<StockRow>[] = [
+  const allColumns: DataTableColumn<StockRow>[] = [
     {
       key: 'product',
       header: 'Producto',
@@ -136,14 +147,20 @@ export const StockPage = () => {
     },
   ];
 
+  // El almacenero solo ve su almacén: la columna sobra
+  const columns = isWarehouseUser ? allColumns.filter((column) => column.key !== 'warehouse') : allColumns;
+
+  const count = `${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}`;
   const subtitle = isLoading
     ? 'Cargando…'
-    : `${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}${warehouseId === null ? ' en todos los almacenes' : ''}`;
+    : isWarehouseUser
+      ? `${ownWarehouse ? `${ownWarehouse.name} · ` : ''}${count}`
+      : `${count}${warehouseId === null ? ' en todos los almacenes' : ''}`;
 
   return (
     <div>
       <PageHeader
-        title="Stock actual"
+        title={isWarehouseUser ? 'Stock de mi almacén' : 'Stock actual'}
         subtitle={!error && subtitle}
         actions={
           <Button variant="secondary" icon="bx-refresh" onClick={() => refetch()} loading={isFetching && !isLoading} iconOnlyOnMobile>
@@ -163,14 +180,16 @@ export const StockPage = () => {
           onChange={(event) => setSearch(event.target.value)}
           onClear={() => setSearch('')}
         />
-        <SearchableSelect
-          options={warehouseOptions}
-          value={warehouseFilter}
-          onChange={setWarehouseFilter}
-          label="Almacén"
-          searchPlaceholder="Buscar almacén…"
-          className={styles.filter}
-        />
+        {!isWarehouseUser && (
+          <SearchableSelect
+            options={warehouseOptions}
+            value={warehouseFilter}
+            onChange={setWarehouseFilter}
+            label="Almacén"
+            searchPlaceholder="Buscar almacén…"
+            className={styles.filter}
+          />
+        )}
         <SegmentedControl
           options={ZERO_OPTIONS}
           value={zeroFilter}
@@ -205,7 +224,9 @@ export const StockPage = () => {
               title={rows.length === 0 ? 'Aún no hay stock' : 'Nada con esos filtros'}
               description={
                 rows.length === 0
-                  ? 'El stock aparece cuando registras ingresos o recibes envíos.'
+                  ? isWarehouseUser
+                    ? 'Aún no hay mercadería registrada en tu almacén.'
+                    : 'El stock aparece cuando registras ingresos o recibes envíos.'
                   : 'Prueba con otro almacén o muestra también los productos en cero.'
               }
             />

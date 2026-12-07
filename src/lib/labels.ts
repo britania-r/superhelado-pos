@@ -1,6 +1,14 @@
 // src/lib/labels.ts
 
-import type { AdjustmentReason, ProductType, Role, TransferStatus, Unit } from '../types';
+import type {
+  AdjustmentReason,
+  DispatchStatus,
+  IncidentKind,
+  ProductType,
+  Role,
+  TransferStatus,
+  Unit,
+} from '../types';
 
 /* Textos para mostrar en pantalla (los valores de la BD no cambian) */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -61,6 +69,29 @@ export const TRANSFER_STATUS_BADGES: Record<
   enviado: { tone: 'brand', icon: 'bx-send' },
   confirmado: { tone: 'success', icon: 'bx-check-circle' },
   anulado: { tone: 'neutral', icon: 'bx-x-circle' },
+};
+
+export const DISPATCH_STATUS_LABELS: Record<DispatchStatus, string> = {
+  por_armar: 'Por armar',
+  observada: 'Observada',
+  despachada: 'Despachada',
+  anulada: 'Anulada',
+};
+
+/** Tono e ícono del estado de una salida (para Badge) */
+export const DISPATCH_STATUS_BADGES: Record<
+  DispatchStatus,
+  { tone: 'neutral' | 'brand' | 'accent' | 'success' | 'warning' | 'danger'; icon: string }
+> = {
+  por_armar: { tone: 'warning', icon: 'bx-package' },
+  observada: { tone: 'danger', icon: 'bx-error' },
+  despachada: { tone: 'success', icon: 'bx-check-circle' },
+  anulada: { tone: 'neutral', icon: 'bx-x-circle' },
+};
+
+export const INCIDENT_KIND_LABELS: Record<IncidentKind, string> = {
+  observacion: 'Observación',
+  faltante: 'Faltante',
 };
 
 /** "María Pérez López" → "MP" */

@@ -494,3 +494,59 @@ export type StockTransfer = {
 export type StockTransferDetail = Omit<StockTransfer, 'stock_transfer_items'> & {
   stock_transfer_items: TransferItem[];
 };
+
+// ─── Salidas a tiendas ───
+export type DispatchStatus = 'por_armar' | 'observada' | 'despachada' | 'anulada';
+export type IncidentKind = 'observacion' | 'faltante';
+export type IncidentStatus = 'abierta' | 'resuelta';
+
+/** Línea de una salida: quantity = pedido; quantity_dispatched = despachado (null hasta despachar) */
+export type DispatchItem = DocumentItem & {
+  quantity_dispatched: number | null;
+};
+
+/** Observación (sin despachar) o faltante (despachó menos de lo pedido) */
+export type DispatchIncident = {
+  id: number;
+  dispatch_id: number;
+  kind: IncidentKind;
+  note: string;
+  status: IncidentStatus;
+  reported_at: string;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  adjustment_id: number | null;
+  reported: ProfileName;
+  resolved: ProfileName;
+  /** Ajuste con el que se resolvió un faltante (el almacenero no lo ve: llega null) */
+  adjustment: { id: number; code: string } | null;
+};
+
+export type StockDispatch = {
+  id: number;
+  code: string;
+  status: DispatchStatus;
+  warehouse_id: number;
+  store_id: string;
+  note: string | null;
+  dispatch_note: string | null;
+  cancel_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  dispatched_at: string | null;
+  cancelled_at: string | null;
+  warehouse: DocumentWarehouse;
+  store: { name: string; city_id: number } | null;
+  created: ProfileName;
+  dispatched: ProfileName;
+  cancelled: ProfileName;
+  /** En la lista llega como [{ count }] */
+  stock_dispatch_items?: { count: number }[];
+  /** En la lista: solo tipo y estado, para marcar las que tienen incidencia abierta */
+  stock_dispatch_incidents?: { kind: IncidentKind; status: IncidentStatus }[];
+};
+
+export type StockDispatchDetail = Omit<StockDispatch, 'stock_dispatch_items' | 'stock_dispatch_incidents'> & {
+  stock_dispatch_items: DispatchItem[];
+  stock_dispatch_incidents: DispatchIncident[];
+};

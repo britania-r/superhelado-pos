@@ -7,6 +7,8 @@ import type {
   InventoryProduct,
   StockAdjustment,
   StockAdjustmentDetail,
+  StockDispatch,
+  StockDispatchDetail,
   StockEntry,
   StockEntryDetail,
   StockRow,
@@ -14,10 +16,11 @@ import type {
   StockTransferDetail,
 } from '../types';
 
-/* Lectura: consultas normales (la base solo deja leer al admin).
+/* Lectura: consultas normales. La base solo deja leer al admin; el almacenero
+   solo ve las salidas de su almacén y el stock de su almacén (inv_stock).
    Escritura: SOLO por funciones de la base (create_stock_entry, create_stock_adjustment,
-   create/update/send/confirm/cancel_stock_transfer), que validan todo y mueven el
-   stock y el kardex en una sola operación. */
+   *_stock_transfer, *_stock_dispatch, resolve_dispatch_incident), que validan todo
+   y mueven el stock y el kardex en una sola operación. */
 
 /** Cuántos documentos trae cada lista (los más recientes) */
 const LIST_LIMIT = 300;
@@ -208,4 +211,120 @@ export const cancelTransfer = async (id: number, reason: string): Promise<DocRes
   const { data, error } = await supabase.rpc('cancel_stock_transfer', { p_transfer_id: id, p_reason: reason });
   if (error) throw new Error(error.message);
   return data as DocResult;
+};
+
+// ─── Salidas a tiendas ───
+/* Cada relación se pide por el nombre de su llave (migración de la fase 4).
+   El almacenero no puede leer perfiles ajenos ni ajustes: esos datos le llegan null. */
+const DISPATCH_SELECT = `
+  id, code, status, warehouse_id, store_id, note, dispatch_note, cancel_reason,
+  created_at, updated_at, dispatched_at, cancelled_at,
+  warehouse:warehouses!stock_dispatches_warehouse_fkey (name, city_id, cities (name)),
+  store:stores!stock_dispatches_store_fkey (name, city_id),
+  created:profiles!stock_dispatches_created_by_fkey (full_name),
+  dispatched:profiles!stock_dispatches_dispatched_by_fkey (full_name),
+  cancelled:profiles!stock_dispatches_cancelled_by_fkey (full_name)
+`;
+
+const INCIDENT_SELECT = `
+  id, dispatch_id, kind, note, status, reported_at, resolution_note, resolved_at, adjustment_id,
+  reported:profiles!stock_dispatch_incidents_reported_by_fkey (full_name),
+  resolved:profiles!stock_dispatch_incidents_resolved_by_fkey (full_name),
+  adjustment:stock_adjustments!stock_dispatch_incidents_adjustment_fkey (id, code)
+`;
+
+export const getDispatches = async (): Promise<StockDispatch[]> => {
+  const { data, error } = await supabase
+    .from('stock_dispatches')
+    .select(`${DISPATCH_SELECT}, stock_dispatch_items (count), stock_dispatch_incidents (kind, status)`)
+    .order('id', { ascending: false })
+    .limit(LIST_LIMIT);
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as StockDispatch[];
+};
+
+export const getDispatch = async (id: number): Promise<StockDispatchDetail | null> => {
+  const { data, error } = await supabase
+    .from('stock_dispatches')
+    .select(
+      `${DISPATCH_SELECT}, stock_dispatch_items (${ITEM_SELECT}, quantity_dispatched), stock_dispatch_incidents (${INCIDENT_SELECT})`
+    )
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data as unknown as StockDispatchDetail | null;
+};
+
+export interface DispatchInput {
+  warehouse_id: number;
+  store_id: string;
+  note: string;
+  /** Cantidades pedidas en unidades (positivas) */
+  items: DocumentItemInput[];
+  /** Solo al editar una salida observada: qué se cambió (resuelve la observación) */
+  resolution_note?: string;
+}
+
+export const createDispatch = async (input: DispatchInput): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('create_stock_dispatch', { p_data: input });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+export const updateDispatch = async (id: number, input: DispatchInput): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('update_stock_dispatch', { p_dispatch_id: id, p_data: input });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+/** Observada → por armar, sin cambios (admin) */
+export const reopenDispatch = async (id: number, note: string): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('reopen_stock_dispatch', { p_dispatch_id: id, p_note: note });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+export const cancelDispatch = async (id: number, reason: string): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('cancel_stock_dispatch', { p_dispatch_id: id, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+/** Por armar → observada, sin despachar (almacenero) */
+export const observeDispatch = async (id: number, note: string): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('observe_stock_dispatch', { p_dispatch_id: id, p_note: note });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+export interface DispatchGoodsInput {
+  note: string;
+  /** Despachado por producto (unidades) */
+  items: { product_id: string; quantity_dispatched: number }[];
+}
+
+/** Por armar → despachada: sale del almacén (almacenero) */
+export const dispatchGoods = async (id: number, input: DispatchGoodsInput): Promise<DocResult> => {
+  const { data, error } = await supabase.rpc('dispatch_stock_dispatch', { p_dispatch_id: id, p_data: input });
+  if (error) throw new Error(error.message);
+  return data as DocResult;
+};
+
+export type IncidentAdjustReason = 'merma' | 'conteo';
+
+export interface ResolveIncidentInput {
+  note: string;
+  /** null = solo nota; merma/conteo = además resta lo que faltó con un ajuste */
+  adjust_reason: IncidentAdjustReason | null;
+}
+
+export const resolveIncident = async (
+  incidentId: number,
+  input: ResolveIncidentInput
+): Promise<DocResult & { adjustment_code: string | null }> => {
+  const { data, error } = await supabase.rpc('resolve_dispatch_incident', { p_incident_id: incidentId, p_data: input });
+  if (error) throw new Error(error.message);
+  return data as DocResult & { adjustment_code: string | null };
 };

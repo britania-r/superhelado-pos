@@ -1,6 +1,6 @@
 // src/router/AppRouter.tsx
 
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import { LoginPage } from '../features/auth/LoginPage';
 import { PosPage } from '../features/pos/PosPage';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -25,6 +25,9 @@ import { AdjustmentDetailPage } from '../features/inventory/adjustments/Adjustme
 import { TransferListPage } from '../features/inventory/transfers/TransferListPage';
 import { TransferFormPage } from '../features/inventory/transfers/TransferFormPage';
 import { TransferDetailPage } from '../features/inventory/transfers/TransferDetailPage';
+import { DispatchListPage } from '../features/inventory/dispatches/DispatchListPage';
+import { DispatchFormPage } from '../features/inventory/dispatches/DispatchFormPage';
+import { DispatchDetailPage } from '../features/inventory/dispatches/DispatchDetailPage';
 import { SaleManagementPage } from '../features/sales/SaleManagementPage';
 import { SaleDetailPage } from '../features/sales/SaleDetailPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -50,7 +53,10 @@ export const AppRouter = () => {
 
             {/* Panel del almacenero */}
             <Route element={<RoleRoute allow={ACCESS.warehouse} />}>
-              <Route path="/warehouse" element={<WarehouseHomePage />} />
+              <Route path="/warehouse" element={<Navigate to="/warehouse/dispatches" replace />} />
+              <Route path="/warehouse/dispatches" element={<WarehouseHomePage />} />
+              <Route path="/warehouse/dispatches/:dispatchId" element={<DispatchDetailPage mode="warehouse" />} />
+              <Route path="/warehouse/stock" element={<StockPage key="warehouse" />} />
             </Route>
 
             {/* Reportes, gestión e inventario: solo admin */}
@@ -77,6 +83,10 @@ export const AppRouter = () => {
               <Route path="/inventory/transfers/new" element={<TransferFormPage key="new" />} />
               <Route path="/inventory/transfers/:transferId" element={<TransferDetailPage />} />
               <Route path="/inventory/transfers/:transferId/edit" element={<TransferFormPage key="edit" />} />
+              <Route path="/inventory/dispatches" element={<DispatchListPage />} />
+              <Route path="/inventory/dispatches/new" element={<DispatchFormPage key="new" />} />
+              <Route path="/inventory/dispatches/:dispatchId" element={<DispatchDetailPage mode="admin" />} />
+              <Route path="/inventory/dispatches/:dispatchId/edit" element={<DispatchFormPage key="edit" />} />
             </Route>
           </Route>
         </Route>

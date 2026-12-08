@@ -61,9 +61,13 @@ export type Unit = {
 /** venta: solo POS · almacen: solo inventario · venta_almacen: ambos */
 export type ProductType = 'venta' | 'almacen' | 'venta_almacen';
 
+/** Mismos valores que el tipo de producto: dónde se usa la categoría */
+export type CategoryType = ProductType;
+
 export type Category = {
   id: number;
   name: string;
+  category_type: CategoryType;
   created_at?: string;
 };
 

@@ -2,6 +2,7 @@
 
 import type {
   AdjustmentReason,
+  CategoryType,
   DispatchStatus,
   IncidentKind,
   ProductType,
@@ -34,6 +35,37 @@ export const isInventoryProduct = (type: ProductType) => type !== 'venta';
 
 /** ¿El producto se vende en el punto de venta? */
 export const isSaleProduct = (type: ProductType) => type !== 'almacen';
+
+/* ─── Tipos de categoría (mismos nombres que los de producto) ─── */
+export const CATEGORY_TYPE_DESCRIPTIONS: Record<CategoryType, string> = {
+  venta: 'Para productos de venta. Aparece en el punto de venta.',
+  almacen: 'Para productos de solo almacén: insumos, envases, limpieza…',
+  venta_almacen: 'Sirve para cualquier producto. Es la única para los de venta y almacén.',
+};
+
+/** Tono e ícono del tipo de categoría (para Badge) */
+export const CATEGORY_TYPE_BADGES: Record<
+  CategoryType,
+  { tone: 'neutral' | 'brand' | 'accent' | 'success' | 'warning' | 'danger'; icon: string }
+> = {
+  venta: { tone: 'neutral', icon: 'bx-store-alt' },
+  almacen: { tone: 'accent', icon: 'bx-package' },
+  venta_almacen: { tone: 'brand', icon: 'bx-transfer-alt' },
+};
+
+/**
+ * ¿Un producto de este tipo puede ir en una categoría de ese tipo?
+ * Misma regla que la base (category_fits_product):
+ * venta → venta o venta y almacén · almacén → almacén o venta y almacén ·
+ * venta y almacén → solo venta y almacén.
+ */
+export const categoryFitsProduct = (productType: ProductType, categoryType: CategoryType) =>
+  productType === 'venta_almacen'
+    ? categoryType === 'venta_almacen'
+    : categoryType === productType || categoryType === 'venta_almacen';
+
+/** ¿La categoría aparece en el punto de venta? */
+export const isSaleCategory = (type: CategoryType) => type !== 'almacen';
 
 /** "Millar · 1000 u" (la unidad sola queda "Unidad") */
 export const describeUnit = (unit: Pick<Unit, 'name' | 'factor'>) =>

@@ -5,6 +5,7 @@ import { useCategories, useStores, usePosProducts } from '../../hooks/queries';
 import { useCartStore } from '../../store/cartStore';
 import { useUserStore } from '../../store/userStore';
 import { cx } from '../../lib/cx';
+import { isSaleCategory } from '../../lib/labels';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
@@ -59,21 +60,40 @@ export const PosPage = () => {
     error: productsError,
   } = usePosProducts(effectiveStoreId, !isProfileLoading && !!profile && !!user);
 
+  /* Productos que esta tienda vende hoy (activos en su lista) */
+  const storeProducts = useMemo(
+    () =>
+      products.filter((product) => {
+        const link = product.store_products.find((sp) => sp.store_id === effectiveStoreId);
+        return !!link && link.is_active;
+      }),
+    [products, effectiveStoreId]
+  );
+
+  /* Chips: solo categorías de venta que tienen algún producto en esta tienda */
+  const visibleCategories = useMemo(() => {
+    const used = new Set(storeProducts.map((product) => product.category_id));
+    return categories.filter((category) => isSaleCategory(category.category_type) && used.has(category.id));
+  }, [categories, storeProducts]);
+
+  // Si la categoría elegida no está en esta tienda (p. ej. al cambiar de tienda), se muestran todas
+  const currentCategory =
+    activeCategory !== null && visibleCategories.some((category) => category.id === activeCategory)
+      ? activeCategory
+      : null;
+
   const productsToDisplay = useMemo(() => {
     const lower = searchTerm.toLowerCase();
 
-    return products.filter((product) => {
-      const link = product.store_products.find((sp) => sp.store_id === effectiveStoreId);
-      if (!link || !link.is_active) return false;
-
-      const matchesCategory = activeCategory === null || product.category_id === activeCategory;
+    return storeProducts.filter((product) => {
+      const matchesCategory = currentCategory === null || product.category_id === currentCategory;
       const matchesSearch =
         product.name.toLowerCase().includes(lower) ||
         (product.description?.toLowerCase().includes(lower) ?? false);
 
       return matchesCategory && matchesSearch;
     });
-  }, [products, effectiveStoreId, activeCategory, searchTerm]);
+  }, [storeProducts, currentCategory, searchTerm]);
 
   const handleStoreChange = (newStoreId: string) => {
     if (newStoreId === effectiveStoreId) return;
@@ -101,9 +121,9 @@ export const PosPage = () => {
   const categoryOptions = useMemo<ChipOption<string>[]>(
     () => [
       { value: ALL_CATEGORIES, label: 'Todos' },
-      ...categories.map((category) => ({ value: String(category.id), label: category.name })),
+      ...visibleCategories.map((category) => ({ value: String(category.id), label: category.name })),
     ],
-    [categories]
+    [visibleCategories]
   );
 
   if (isProfileLoading || isLoadingStores) {
@@ -138,7 +158,7 @@ export const PosPage = () => {
 
   const isAdmin = profile.role === 'admin';
   const storeName = stores.find((store) => store.id === effectiveStoreId)?.name;
-  const hasFilters = searchTerm !== '' || activeCategory !== null;
+  const hasFilters = searchTerm !== '' || currentCategory !== null;
   const productCount = isLoadingProducts
     ? 'Cargando…'
     : `${products.length} ${products.length === 1 ? 'producto' : 'productos'}`;
@@ -185,7 +205,7 @@ export const PosPage = () => {
 
           <ChipGroup
             options={categoryOptions}
-            value={activeCategory === null ? ALL_CATEGORIES : String(activeCategory)}
+            value={currentCategory === null ? ALL_CATEGORIES : String(currentCategory)}
             onChange={(value) => setActiveCategory(value === ALL_CATEGORIES ? null : Number(value))}
             ariaLabel="Categorías"
           />

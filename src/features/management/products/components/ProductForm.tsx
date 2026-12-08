@@ -7,7 +7,7 @@ import { getProductDetails } from '../../../../api/products.api';
 import { useCategories, useStores, useUnits, useUpsertProduct } from '../../../../hooks/queries';
 import type { ProductType, ProductWithDetails } from '../../../../types';
 import { getErrorMessage } from '../../../../lib/errors';
-import { PRODUCT_TYPE_DESCRIPTIONS, PRODUCT_TYPE_LABELS } from '../../../../lib/labels';
+import { PRODUCT_TYPE_DESCRIPTIONS, PRODUCT_TYPE_LABELS, categoryFitsProduct } from '../../../../lib/labels';
 import { cx } from '../../../../lib/cx';
 import { Field } from '../../../../components/ui/Field';
 import { Input } from '../../../../components/ui/Input';
@@ -75,7 +75,7 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
 
   const watchStorePrices = watch('storePrices') ?? [];
   const watchImageFile = watch('imageFile');
-  const productType = watch('product_type') ?? 'venta';
+  const productType: ProductType = watch('product_type') ?? 'venta';
   const sellsInStores = productType !== 'almacen';
   const tracksInventory = productType !== 'venta';
 
@@ -130,14 +130,52 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
     setSelectedFileName(null);
   }, [productToEdit, reset]);
 
-  /* En productos de solo almacén la categoría es opcional: se puede dejar vacía */
+  /* Solo las categorías que le sirven a este tipo de producto (misma regla que la base).
+     En productos de solo almacén la categoría es opcional: se puede dejar vacía. */
+  const fittingCategories = useMemo(
+    () => categories.filter((category) => categoryFitsProduct(productType, category.category_type)),
+    [categories, productType]
+  );
+
   const categoryOptions = useMemo<SelectOption[]>(
     () => [
       ...(sellsInStores ? [] : [{ value: '0', label: 'Sin categoría', icon: 'bx-minus' }]),
-      ...categories.map((category) => ({ value: String(category.id), label: category.name, icon: 'bx-category' })),
+      ...fittingCategories.map((category) => ({
+        value: String(category.id),
+        label: category.name,
+        description: PRODUCT_TYPE_LABELS[category.category_type],
+        icon: 'bx-category',
+      })),
     ],
-    [categories, sellsInStores]
+    [fittingCategories, sellsInStores]
   );
+
+  /* Si cambia el tipo y la categoría elegida ya no le sirve, se quita y se avisa */
+  const watchCategoryId: number | undefined = watch('category_id');
+  const [clearedCategory, setClearedCategory] = useState<string | null>(null);
+  useEffect(() => {
+    if (!watchCategoryId || watchCategoryId <= 0) return;
+    const current = categories.find((category) => category.id === watchCategoryId);
+    if (current && !categoryFitsProduct(productType, current.category_type)) {
+      setValue('category_id', 0, { shouldDirty: true });
+      setClearedCategory(current.name);
+    }
+  }, [productType, watchCategoryId, categories, setValue]);
+
+  // Al elegir otra categoría, el aviso ya no hace falta
+  useEffect(() => {
+    if (watchCategoryId && watchCategoryId > 0) setClearedCategory(null);
+  }, [watchCategoryId]);
+
+  const categoryHint = clearedCategory
+    ? `${clearedCategory} no sirve para un producto de ${PRODUCT_TYPE_LABELS[productType].toLowerCase()}: elige otra.`
+    : fittingCategories.length === 0
+      ? `No hay categorías para productos de ${PRODUCT_TYPE_LABELS[productType].toLowerCase()}. Créalas en Gestión → Categorías.`
+      : productType === 'venta_almacen'
+        ? 'Solo categorías de venta y almacén.'
+        : sellsInStores
+          ? undefined
+          : 'Opcional en productos de solo almacén.';
 
   const unitOptions = useMemo<SelectOption[]>(
     () =>
@@ -247,7 +285,7 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
                 label="Presentación"
                 htmlFor="product-unit"
                 error={errors.unit_id?.message}
-                hint="Admite fracciones, ej. 1.5 millares."
+                hint="Las cantidades se cargan en esta presentación más unidades sueltas."
                 required
               >
                 <Controller
@@ -287,7 +325,7 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
             label="Categoría"
             htmlFor="product-category"
             error={errors.category_id?.message}
-            hint={sellsInStores ? undefined : 'Opcional en productos de solo almacén.'}
+            hint={categoryHint}
             required={sellsInStores}
           >
             <Controller
@@ -307,7 +345,9 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
                   label="Categoría"
                   placeholder="Selecciona una categoría"
                   searchPlaceholder="Buscar categoría…"
-                  emptyMessage="No hay categorías con ese nombre"
+                  emptyMessage={
+                    fittingCategories.length === 0 ? 'No hay categorías para este tipo' : 'No hay categorías con ese nombre'
+                  }
                   onBlur={field.onBlur}
                   onChange={(value) => field.onChange(Number(value))}
                 />

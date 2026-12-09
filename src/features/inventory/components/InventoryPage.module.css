@@ -172,6 +172,8 @@
   align-items: center;
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
+  /* Al pasar de página se vuelve aquí, con un respiro arriba */
+  scroll-margin-top: var(--space-md);
 }
 
 .search {
@@ -182,6 +184,16 @@
 .filter {
   flex: 0 1 260px;
   min-width: 0;
+}
+
+/* Lista por páginas: mientras llega otra página o el resultado de una búsqueda,
+   la actual se atenúa (sigue visible para que la tabla no parpadee) */
+.pagedList {
+  transition: opacity 0.15s ease;
+}
+
+.pagedList[aria-busy='true'] {
+  opacity: 0.55;
 }
 
 @media (max-width: 640px) {

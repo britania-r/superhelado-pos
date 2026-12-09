@@ -1,6 +1,6 @@
 // src/hooks/inventory.queries.ts
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   cancelDispatch,
   cancelTransfer,
@@ -18,6 +18,7 @@ import {
   getEntry,
   getInventoryProducts,
   getStock,
+  getStockPage,
   getTransfer,
   getTransfers,
   observeDispatch,
@@ -31,14 +32,18 @@ import {
   type CreateEntryInput,
   type DispatchGoodsInput,
   type DispatchInput,
+  type ListFilters,
   type ResolveIncidentInput,
+  type StockFilters,
   type TransferInput,
 } from '../api/inventory.api';
 
-/* Todo lo que cambia el stock refresca: stock, ingresos, ajustes, envíos, salidas y sus detalles */
+/* Todo lo que cambia el stock refresca: stock, ingresos, ajustes, envíos, salidas y sus detalles
+   (cada lista con todas sus páginas y filtros) */
 const invalidateInventory = (qc: QueryClient) =>
   Promise.all([
     qc.invalidateQueries({ queryKey: ['inventory-stock'] }),
+    qc.invalidateQueries({ queryKey: ['inventory-stock-page'] }),
     qc.invalidateQueries({ queryKey: ['stock-entries'] }),
     qc.invalidateQueries({ queryKey: ['stock-entry'] }),
     qc.invalidateQueries({ queryKey: ['stock-adjustments'] }),
@@ -56,8 +61,12 @@ export const useInventoryProducts = () =>
     queryFn: getInventoryProducts,
   });
 
+/* Listas por páginas: cada combinación de filtros y página es su propia consulta.
+   Mientras llega la nueva página se sigue mostrando la anterior (keepPreviousData),
+   así la tabla no parpadea al buscar o al pasar de página. */
+
 // ─── Stock ───
-/** null = todos los almacenes. enabled=false mientras no haya almacén elegido. */
+/** Todo el stock de un almacén (formularios). null = todos. enabled=false mientras no haya almacén elegido. */
 export const useStock = (warehouseId: number | null, enabled = true) =>
   useQuery({
     queryKey: ['inventory-stock', warehouseId],
@@ -67,11 +76,22 @@ export const useStock = (warehouseId: number | null, enabled = true) =>
     staleTime: 0,
   });
 
-// ─── Ingresos ───
-export const useEntries = () =>
+/** Pantalla de stock, por páginas */
+export const useStockPage = (filters: StockFilters, page: number, enabled = true) =>
   useQuery({
-    queryKey: ['stock-entries'],
-    queryFn: getEntries,
+    queryKey: ['inventory-stock-page', filters, page],
+    queryFn: () => getStockPage(filters, page),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
+
+// ─── Ingresos ───
+export const useEntries = (filters: ListFilters, page: number) =>
+  useQuery({
+    queryKey: ['stock-entries', filters, page],
+    queryFn: () => getEntries(filters, page),
+    placeholderData: keepPreviousData,
     staleTime: 0,
   });
 
@@ -91,10 +111,11 @@ export const useCreateEntry = () => {
 };
 
 // ─── Ajustes ───
-export const useAdjustments = () =>
+export const useAdjustments = (filters: ListFilters, page: number) =>
   useQuery({
-    queryKey: ['stock-adjustments'],
-    queryFn: getAdjustments,
+    queryKey: ['stock-adjustments', filters, page],
+    queryFn: () => getAdjustments(filters, page),
+    placeholderData: keepPreviousData,
     staleTime: 0,
   });
 
@@ -114,10 +135,11 @@ export const useCreateAdjustment = () => {
 };
 
 // ─── Envíos ───
-export const useTransfers = () =>
+export const useTransfers = (filters: ListFilters, page: number) =>
   useQuery({
-    queryKey: ['stock-transfers'],
-    queryFn: getTransfers,
+    queryKey: ['stock-transfers', filters, page],
+    queryFn: () => getTransfers(filters, page),
+    placeholderData: keepPreviousData,
     staleTime: 0,
   });
 
@@ -170,10 +192,13 @@ export const useCancelTransfer = () => {
 };
 
 // ─── Salidas a tiendas ───
-export const useStockDispatches = () =>
+/** Lista del admin y panel del almacenero (la base le da solo las de su almacén) */
+export const useStockDispatches = (filters: ListFilters, page: number, enabled = true) =>
   useQuery({
-    queryKey: ['stock-dispatches'],
-    queryFn: getDispatches,
+    queryKey: ['stock-dispatches', filters, page],
+    queryFn: () => getDispatches(filters, page),
+    enabled,
+    placeholderData: keepPreviousData,
     staleTime: 0,
   });
 

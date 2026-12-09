@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAdjustments } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePageCount, usePagedList } from '../../../hooks/usePagedList';
+import { LIST_PAGE_SIZE, type ListFilters } from '../../../api/inventory.api';
 import type { StockAdjustment } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { ADJUSTMENT_REASON_LABELS } from '../../../lib/labels';
@@ -14,18 +17,31 @@ import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { Badge } from '../../../components/ui/Badge';
 import { Input } from '../../../components/ui/Input';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import styles from '../components/InventoryPage.module.css';
 
 const ALL = 'all';
 
+/* La base filtra, busca y pagina (50 por página): aquí solo llega la página que se ve */
 export const AdjustmentListPage = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
+  const searchTerm = useDebouncedValue(search.trim());
 
-  const { data: adjustments = [], isLoading, error, refetch } = useAdjustments();
+  const filters = useMemo<ListFilters>(
+    () => ({ search: searchTerm, warehouse_id: warehouseFilter === ALL ? null : Number(warehouseFilter) }),
+    [searchTerm, warehouseFilter]
+  );
+  const list = usePagedList(filters);
+  const { data, isLoading, isPlaceholderData, error, refetch } = useAdjustments(filters, list.page);
+  const totalPages = usePageCount(data?.total, list);
   const { data: warehouses = [] } = useWarehouses();
+
+  const adjustments = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const totalAll = data?.total_all ?? 0;
 
   const openAdjustment = (adjustment: StockAdjustment) => navigate(`/inventory/adjustments/${adjustment.id}`);
 
@@ -41,19 +57,6 @@ export const AdjustmentListPage = () => {
     ],
     [warehouses]
   );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return adjustments.filter((adjustment) => {
-      if (warehouseFilter !== ALL && String(adjustment.warehouse_id) !== warehouseFilter) return false;
-      if (!term) return true;
-      return (
-        adjustment.code.toLowerCase().includes(term) ||
-        (adjustment.note ?? '').toLowerCase().includes(term) ||
-        (adjustment.stock_entries?.code ?? '').toLowerCase().includes(term)
-      );
-    });
-  }, [adjustments, search, warehouseFilter]);
 
   const columns: DataTableColumn<StockAdjustment>[] = [
     {
@@ -117,12 +120,12 @@ export const AdjustmentListPage = () => {
     },
   ];
 
-  const hasFilters = search !== '' || warehouseFilter !== ALL;
+  const hasFilters = searchTerm !== '' || warehouseFilter !== ALL;
   const subtitle = isLoading
     ? 'Cargando…'
     : hasFilters
-      ? `${filtered.length} de ${adjustments.length} ajustes`
-      : `${adjustments.length} ${adjustments.length === 1 ? 'ajuste registrado' : 'ajustes registrados'}`;
+      ? `${total} de ${totalAll} ajustes`
+      : `${totalAll} ${totalAll === 1 ? 'ajuste registrado' : 'ajustes registrados'}`;
 
   return (
     <div>
@@ -136,11 +139,11 @@ export const AdjustmentListPage = () => {
         }
       />
 
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} ref={list.topRef}>
         <Input
           type="search"
           icon="bx-search"
-          placeholder="Buscar por código, nota o ingreso…"
+          placeholder="Buscar por código, nota, ingreso o producto…"
           aria-label="Buscar ajuste"
           className={styles.search}
           value={search}
@@ -170,55 +173,65 @@ export const AdjustmentListPage = () => {
           }
         />
       ) : (
-        <DataTable
-          caption="Ajustes"
-          columns={columns}
-          rows={filtered}
-          rowKey={(adjustment) => adjustment.id}
-          loading={isLoading}
-          actions={(adjustment) => (
-            <IconButton
-              icon="bx-show"
-              label={`Ver ${adjustment.code}`}
-              tooltip="Ver detalle"
-              variant="brand"
-              size="sm"
-              onClick={() => openAdjustment(adjustment)}
-            />
-          )}
-          empty={
-            hasFilters ? (
-              <EmptyState
-                icon="bx-search-alt"
-                title="No se encontraron ajustes"
-                description="Prueba con otro código o almacén."
-                action={
-                  <Button
-                    variant="secondary"
-                    icon="bx-x"
-                    onClick={() => {
-                      setSearch('');
-                      setWarehouseFilter(ALL);
-                    }}
-                  >
-                    Limpiar filtros
-                  </Button>
-                }
+        <div className={styles.pagedList} aria-busy={isPlaceholderData || undefined}>
+          <DataTable
+            caption="Ajustes"
+            columns={columns}
+            rows={adjustments}
+            rowKey={(adjustment) => adjustment.id}
+            loading={isLoading}
+            actions={(adjustment) => (
+              <IconButton
+                icon="bx-show"
+                label={`Ver ${adjustment.code}`}
+                tooltip="Ver detalle"
+                variant="brand"
+                size="sm"
+                onClick={() => openAdjustment(adjustment)}
               />
-            ) : (
-              <EmptyState
-                icon="bx-slider-alt"
-                title="Aún no hay ajustes"
-                description="Los ajustes corrigen el stock: mermas, conteos o errores de registro."
-                action={
-                  <Button icon="bx-plus" onClick={() => navigate('/inventory/adjustments/new')}>
-                    Nuevo ajuste
-                  </Button>
-                }
-              />
-            )
-          }
-        />
+            )}
+            empty={
+              hasFilters ? (
+                <EmptyState
+                  icon="bx-search-alt"
+                  title="No se encontraron ajustes"
+                  description="Prueba con otro código, producto o almacén."
+                  action={
+                    <Button
+                      variant="secondary"
+                      icon="bx-x"
+                      onClick={() => {
+                        setSearch('');
+                        setWarehouseFilter(ALL);
+                      }}
+                    >
+                      Limpiar filtros
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="bx-slider-alt"
+                  title="Aún no hay ajustes"
+                  description="Los ajustes corrigen el stock: mermas, conteos o errores de registro."
+                  action={
+                    <Button icon="bx-plus" onClick={() => navigate('/inventory/adjustments/new')}>
+                      Nuevo ajuste
+                    </Button>
+                  }
+                />
+              )
+            }
+          />
+
+          <Pagination
+            page={list.page}
+            totalPages={totalPages}
+            onPageChange={list.goToPage}
+            totalItems={total}
+            pageSize={LIST_PAGE_SIZE}
+          />
+        </div>
       )}
     </div>
   );

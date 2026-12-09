@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStockDispatches } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePageCount, usePagedList } from '../../../hooks/usePagedList';
+import { LIST_PAGE_SIZE, type ListFilters } from '../../../api/inventory.api';
 import type { DispatchStatus, StockDispatch } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { DISPATCH_STATUS_BADGES, DISPATCH_STATUS_LABELS } from '../../../lib/labels';
@@ -14,6 +17,7 @@ import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { Badge } from '../../../components/ui/Badge';
 import { Input } from '../../../components/ui/Input';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import styles from '../components/InventoryPage.module.css';
 
@@ -41,14 +45,33 @@ const hasOpenIncident = (dispatch: StockDispatch) =>
 /** Fecha del último cambio de estado */
 const lastChange = (dispatch: StockDispatch) => dispatch.dispatched_at ?? dispatch.cancelled_at ?? dispatch.updated_at;
 
+/* La base filtra, busca y pagina (50 por página): aquí solo llega la página que se ve */
 export const DispatchListPage = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL);
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
+  const searchTerm = useDebouncedValue(search.trim());
 
-  const { data: dispatches = [], isLoading, error, refetch } = useStockDispatches();
+  const filters = useMemo<ListFilters>(
+    () => ({
+      search: searchTerm,
+      // 'con_incidencia' también lo entiende la base
+      status: statusFilter === ALL ? null : statusFilter,
+      warehouse_id: warehouseFilter === ALL ? null : Number(warehouseFilter),
+    }),
+    [searchTerm, statusFilter, warehouseFilter]
+  );
+  const list = usePagedList(filters);
+  const { data, isLoading, isPlaceholderData, error, refetch } = useStockDispatches(filters, list.page);
+  const totalPages = usePageCount(data?.total, list);
   const { data: warehouses = [] } = useWarehouses();
+
+  const dispatches = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const totalAll = data?.total_all ?? 0;
+  const pending = data?.por_armar ?? 0;
+  const withIncident = data?.con_incidencia ?? 0;
 
   const openDispatch = (dispatch: StockDispatch) => navigate(`/inventory/dispatches/${dispatch.id}`);
 
@@ -64,24 +87,6 @@ export const DispatchListPage = () => {
     ],
     [warehouses]
   );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return dispatches.filter((dispatch) => {
-      if (statusFilter === WITH_INCIDENT && !hasOpenIncident(dispatch)) return false;
-      if (statusFilter !== ALL && statusFilter !== WITH_INCIDENT && dispatch.status !== statusFilter) return false;
-      if (warehouseFilter !== ALL && String(dispatch.warehouse_id) !== warehouseFilter) return false;
-      if (!term) return true;
-      return (
-        dispatch.code.toLowerCase().includes(term) ||
-        (dispatch.store?.name ?? '').toLowerCase().includes(term) ||
-        (dispatch.note ?? '').toLowerCase().includes(term)
-      );
-    });
-  }, [dispatches, search, statusFilter, warehouseFilter]);
-
-  const pending = dispatches.filter((dispatch) => dispatch.status === 'por_armar').length;
-  const withIncident = dispatches.filter(hasOpenIncident).length;
 
   const columns: DataTableColumn<StockDispatch>[] = [
     {
@@ -147,9 +152,9 @@ export const DispatchListPage = () => {
     },
   ];
 
-  const hasFilters = search !== '' || statusFilter !== ALL || warehouseFilter !== ALL;
+  const hasFilters = searchTerm !== '' || statusFilter !== ALL || warehouseFilter !== ALL;
   const summary = [
-    `${dispatches.length} ${dispatches.length === 1 ? 'salida' : 'salidas'}`,
+    `${totalAll} ${totalAll === 1 ? 'salida' : 'salidas'}`,
     pending > 0 ? `${pending} por armar` : null,
     withIncident > 0 ? `${withIncident} con incidencia` : null,
   ]
@@ -158,7 +163,7 @@ export const DispatchListPage = () => {
   const subtitle = isLoading
     ? 'Cargando…'
     : hasFilters
-      ? `${filtered.length} de ${dispatches.length} salidas`
+      ? `${total} de ${totalAll} salidas`
       : summary;
 
   const clearFilters = () => {
@@ -179,11 +184,11 @@ export const DispatchListPage = () => {
         }
       />
 
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} ref={list.topRef}>
         <Input
           type="search"
           icon="bx-search"
-          placeholder="Buscar por código, tienda o nota…"
+          placeholder="Buscar por código, tienda, nota o producto…"
           aria-label="Buscar salida"
           className={styles.search}
           value={search}
@@ -221,48 +226,58 @@ export const DispatchListPage = () => {
           }
         />
       ) : (
-        <DataTable
-          caption="Salidas a tiendas"
-          columns={columns}
-          rows={filtered}
-          rowKey={(dispatch) => dispatch.id}
-          loading={isLoading}
-          actions={(dispatch) => (
-            <IconButton
-              icon="bx-show"
-              label={`Ver ${dispatch.code}`}
-              tooltip="Ver detalle"
-              variant="brand"
-              size="sm"
-              onClick={() => openDispatch(dispatch)}
-            />
-          )}
-          empty={
-            hasFilters ? (
-              <EmptyState
-                icon="bx-search-alt"
-                title="No se encontraron salidas"
-                description="Prueba con otro estado, almacén o código."
-                action={
-                  <Button variant="secondary" icon="bx-x" onClick={clearFilters}>
-                    Limpiar filtros
-                  </Button>
-                }
+        <div className={styles.pagedList} aria-busy={isPlaceholderData || undefined}>
+          <DataTable
+            caption="Salidas a tiendas"
+            columns={columns}
+            rows={dispatches}
+            rowKey={(dispatch) => dispatch.id}
+            loading={isLoading}
+            actions={(dispatch) => (
+              <IconButton
+                icon="bx-show"
+                label={`Ver ${dispatch.code}`}
+                tooltip="Ver detalle"
+                variant="brand"
+                size="sm"
+                onClick={() => openDispatch(dispatch)}
               />
-            ) : (
-              <EmptyState
-                icon="bx-export"
-                title="Aún no hay salidas"
-                description="Prepara lo que una tienda necesita; el almacenero lo arma y lo despacha."
-                action={
-                  <Button icon="bx-plus" onClick={() => navigate('/inventory/dispatches/new')}>
-                    Nueva salida
-                  </Button>
-                }
-              />
-            )
-          }
-        />
+            )}
+            empty={
+              hasFilters ? (
+                <EmptyState
+                  icon="bx-search-alt"
+                  title="No se encontraron salidas"
+                  description="Prueba con otro estado, almacén, código o producto."
+                  action={
+                    <Button variant="secondary" icon="bx-x" onClick={clearFilters}>
+                      Limpiar filtros
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="bx-export"
+                  title="Aún no hay salidas"
+                  description="Prepara lo que una tienda necesita; el almacenero lo arma y lo despacha."
+                  action={
+                    <Button icon="bx-plus" onClick={() => navigate('/inventory/dispatches/new')}>
+                      Nueva salida
+                    </Button>
+                  }
+                />
+              )
+            }
+          />
+
+          <Pagination
+            page={list.page}
+            totalPages={totalPages}
+            onPageChange={list.goToPage}
+            totalItems={total}
+            pageSize={LIST_PAGE_SIZE}
+          />
+        </div>
       )}
     </div>
   );

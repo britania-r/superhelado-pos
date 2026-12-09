@@ -17,14 +17,70 @@ import type {
   StockTransferDetail,
 } from '../types';
 
-/* Lectura: consultas normales. La base solo deja leer al admin; el almacenero
-   solo ve las salidas de su almacén y el stock de su almacén (inv_stock).
+/* Lectura: la base solo deja leer al admin; el almacenero solo ve las salidas
+   de su almacén y el stock de su almacén.
+   Listas: se piden por páginas a la base (inv_list_*, inv_stock_page), que filtra,
+   busca, cuenta y ordena; aquí solo llega la página que se muestra.
+   Detalles: consultas normales.
    Escritura: SOLO por funciones de la base (create_stock_entry, create_stock_adjustment,
    *_stock_transfer, *_stock_dispatch, resolve_dispatch_incident), que validan todo
    y mueven el stock y el kardex en una sola operación. */
 
-/** Cuántos documentos trae cada lista (los más recientes) */
-const LIST_LIMIT = 300;
+/** Filas por página de las listas */
+export const LIST_PAGE_SIZE = 50;
+
+/** Filtros de una lista de documentos (los aplica la base) */
+export interface ListFilters {
+  /** Por palabras, sin importar mayúsculas ni tildes: código, nota o producto */
+  search?: string;
+  /** null = todos los almacenes */
+  warehouse_id?: number | null;
+  /** null = todos los estados */
+  status?: string | null;
+  /** 'asc' = el más antiguo primero (por defecto, el más nuevo primero) */
+  order?: 'asc' | 'desc';
+}
+
+/** Una página de una lista */
+export interface ListPage<T> {
+  /** Cuántos cumplen los filtros (para la paginación) */
+  total: number;
+  /** Cuántos hay en total, sin filtros (lo que el usuario puede ver) */
+  total_all: number;
+  rows: T[];
+}
+
+export type TransferListPage = ListPage<StockTransfer> & {
+  /** En proceso + enviados: esperan acción */
+  pendientes: number;
+};
+
+export type DispatchListPage = ListPage<StockDispatch> & {
+  por_armar: number;
+  observada: number;
+  /** Con una incidencia abierta (faltante u observación) */
+  con_incidencia: number;
+};
+
+/** Página 1, 2, 3… → límite y desde dónde, como los espera la base */
+const pageParams = (page: number) => ({
+  limit: LIST_PAGE_SIZE,
+  offset: (Math.max(page, 1) - 1) * LIST_PAGE_SIZE,
+});
+
+const getListPage = async <T>(fn: string, filters: ListFilters, page: number): Promise<T> => {
+  const { data, error } = await supabase.rpc(fn, {
+    p_params: {
+      search: filters.search?.trim() || null,
+      warehouse_id: filters.warehouse_id ?? null,
+      status: filters.status ?? null,
+      order: filters.order ?? 'desc',
+      ...pageParams(page),
+    },
+  });
+  if (error) throw new Error(error.message);
+  return data as T;
+};
 
 const UNIT_SELECT = 'units (id, name, plural, abbreviation, factor, base, is_base)';
 const ITEM_SELECT = `id, product_id, unit_id, quantity_in_unit, quantity, unit_factor, products (name, code), ${UNIT_SELECT}`;
@@ -56,26 +112,43 @@ export const getInventoryProducts = async (): Promise<InventoryProduct[]> => {
 };
 
 // ─── Stock ───
-/** null = todos los almacenes */
+/** Todo el stock de un almacén (null = todos): lo usan los formularios para saber cuánto hay */
 export const getStock = async (warehouseId: number | null): Promise<StockRow[]> => {
   const { data, error } = await supabase.rpc('inv_stock', { p_warehouse_id: warehouseId });
   if (error) throw new Error(error.message);
   return (data ?? []) as StockRow[];
 };
 
-// ─── Ingresos ───
-export const getEntries = async (): Promise<StockEntry[]> => {
-  const { data, error } = await supabase
-    .from('stock_entries')
-    .select(
-      `id, code, warehouse_id, entry_date, note, created_at, total_amount, unpriced_items, ${DOC_WAREHOUSE_SELECT}, profiles (full_name), stock_entry_items (count)`
-    )
-    .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
+export interface StockFilters {
+  /** null = todos los almacenes (el almacenero siempre ve el suyo) */
+  warehouse_id: number | null;
+  /** Nombre o código del producto */
+  search: string;
+  /** true = solo con stock o con algo en camino */
+  only_with_stock: boolean;
+}
 
+/** La pantalla de stock, por páginas */
+export const getStockPage = async (
+  filters: StockFilters,
+  page: number
+): Promise<{ total: number; rows: StockRow[] }> => {
+  const { data, error } = await supabase.rpc('inv_stock_page', {
+    p_params: {
+      warehouse_id: filters.warehouse_id,
+      search: filters.search.trim() || null,
+      only_with_stock: filters.only_with_stock,
+      ...pageParams(page),
+    },
+  });
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as StockEntry[];
+  return data as { total: number; rows: StockRow[] };
 };
+
+// ─── Ingresos ───
+/** Filtros: search (código, nota o producto), warehouse_id */
+export const getEntries = (filters: ListFilters, page: number) =>
+  getListPage<ListPage<StockEntry>>('inv_list_entries', filters, page);
 
 export const getEntry = async (id: number): Promise<StockEntryDetail | null> => {
   const { data, error } = await supabase
@@ -109,16 +182,9 @@ export const createEntry = async (input: CreateEntryInput): Promise<{ id: number
 };
 
 // ─── Ajustes ───
-export const getAdjustments = async (): Promise<StockAdjustment[]> => {
-  const { data, error } = await supabase
-    .from('stock_adjustments')
-    .select(`id, code, warehouse_id, reason_type, note, entry_id, created_at, ${DOC_WAREHOUSE_SELECT}, profiles (full_name), stock_entries (code), stock_adjustment_items (count)`)
-    .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as StockAdjustment[];
-};
+/** Filtros: search (código, nota, ingreso que corrige o producto), warehouse_id */
+export const getAdjustments = (filters: ListFilters, page: number) =>
+  getListPage<ListPage<StockAdjustment>>('inv_list_adjustments', filters, page);
 
 export const getAdjustment = async (id: number): Promise<StockAdjustmentDetail | null> => {
   const { data, error } = await supabase
@@ -166,16 +232,9 @@ const TRANSFER_SELECT = `
   cancelled:profiles!stock_transfers_cancelled_by_fkey (full_name)
 `;
 
-export const getTransfers = async (): Promise<StockTransfer[]> => {
-  const { data, error } = await supabase
-    .from('stock_transfers')
-    .select(`${TRANSFER_SELECT}, stock_transfer_items (count)`)
-    .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as StockTransfer[];
-};
+/** Filtros: search (código, nota o producto), status, warehouse_id (como origen o destino) */
+export const getTransfers = (filters: ListFilters, page: number) =>
+  getListPage<TransferListPage>('inv_list_transfers', filters, page);
 
 export const getTransfer = async (id: number): Promise<StockTransferDetail | null> => {
   const { data, error } = await supabase
@@ -255,16 +314,11 @@ const INCIDENT_SELECT = `
   adjustment:stock_adjustments!stock_dispatch_incidents_adjustment_fkey (id, code)
 `;
 
-export const getDispatches = async (): Promise<StockDispatch[]> => {
-  const { data, error } = await supabase
-    .from('stock_dispatches')
-    .select(`${DISPATCH_SELECT}, stock_dispatch_items (count), stock_dispatch_incidents (kind, status)`)
-    .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as StockDispatch[];
-};
+/** Filtros: search (código, tienda, nota o producto), warehouse_id,
+    status (un estado o 'con_incidencia'), order ('asc' = la más antigua primero).
+    El almacenero solo recibe las de su almacén. */
+export const getDispatches = (filters: ListFilters, page: number) =>
+  getListPage<DispatchListPage>('inv_list_dispatches', filters, page);
 
 export const getDispatch = async (id: number): Promise<StockDispatchDetail | null> => {
   const { data, error } = await supabase

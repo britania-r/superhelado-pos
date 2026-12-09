@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTransfers } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePageCount, usePagedList } from '../../../hooks/usePagedList';
+import { LIST_PAGE_SIZE, type ListFilters } from '../../../api/inventory.api';
 import type { StockTransfer, TransferStatus } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { TRANSFER_STATUS_BADGES, TRANSFER_STATUS_LABELS } from '../../../lib/labels';
@@ -14,6 +17,7 @@ import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { Badge } from '../../../components/ui/Badge';
 import { Input } from '../../../components/ui/Input';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import styles from '../components/InventoryPage.module.css';
 
@@ -34,14 +38,33 @@ const STATUS_OPTIONS: SelectOption<TransferStatus | typeof ALL>[] = [
 const lastChange = (transfer: StockTransfer) =>
   transfer.confirmed_at ?? transfer.cancelled_at ?? transfer.sent_at ?? transfer.created_at;
 
+/* La base filtra, busca y pagina (50 por página): aquí solo llega la página que se ve */
 export const TransferListPage = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TransferStatus | typeof ALL>(ALL);
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
+  const searchTerm = useDebouncedValue(search.trim());
 
-  const { data: transfers = [], isLoading, error, refetch } = useTransfers();
+  const filters = useMemo<ListFilters>(
+    () => ({
+      search: searchTerm,
+      status: statusFilter === ALL ? null : statusFilter,
+      // Como origen o como destino
+      warehouse_id: warehouseFilter === ALL ? null : Number(warehouseFilter),
+    }),
+    [searchTerm, statusFilter, warehouseFilter]
+  );
+  const list = usePagedList(filters);
+  const { data, isLoading, isPlaceholderData, error, refetch } = useTransfers(filters, list.page);
+  const totalPages = usePageCount(data?.total, list);
   const { data: warehouses = [] } = useWarehouses();
+
+  const transfers = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const totalAll = data?.total_all ?? 0;
+  /* Cuántos esperan acción: armados sin enviar y enviados sin confirmar */
+  const pending = data?.pendientes ?? 0;
 
   const openTransfer = (transfer: StockTransfer) => navigate(`/inventory/transfers/${transfer.id}`);
 
@@ -57,25 +80,6 @@ export const TransferListPage = () => {
     ],
     [warehouses]
   );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return transfers.filter((transfer) => {
-      if (statusFilter !== ALL && transfer.status !== statusFilter) return false;
-      if (
-        warehouseFilter !== ALL &&
-        String(transfer.origin_warehouse_id) !== warehouseFilter &&
-        String(transfer.destination_warehouse_id) !== warehouseFilter
-      ) {
-        return false;
-      }
-      if (!term) return true;
-      return transfer.code.toLowerCase().includes(term) || (transfer.note ?? '').toLowerCase().includes(term);
-    });
-  }, [transfers, search, statusFilter, warehouseFilter]);
-
-  /* Cuántos esperan acción: armados sin enviar y enviados sin confirmar */
-  const pending = transfers.filter((transfer) => transfer.status === 'en_proceso' || transfer.status === 'enviado').length;
 
   const columns: DataTableColumn<StockTransfer>[] = [
     {
@@ -134,12 +138,12 @@ export const TransferListPage = () => {
     },
   ];
 
-  const hasFilters = search !== '' || statusFilter !== ALL || warehouseFilter !== ALL;
+  const hasFilters = searchTerm !== '' || statusFilter !== ALL || warehouseFilter !== ALL;
   const subtitle = isLoading
     ? 'Cargando…'
     : hasFilters
-      ? `${filtered.length} de ${transfers.length} envíos`
-      : `${transfers.length} ${transfers.length === 1 ? 'envío' : 'envíos'}${pending > 0 ? ` · ${pending} por atender` : ''}`;
+      ? `${total} de ${totalAll} envíos`
+      : `${totalAll} ${totalAll === 1 ? 'envío' : 'envíos'}${pending > 0 ? ` · ${pending} por atender` : ''}`;
 
   const clearFilters = () => {
     setSearch('');
@@ -159,11 +163,11 @@ export const TransferListPage = () => {
         }
       />
 
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} ref={list.topRef}>
         <Input
           type="search"
           icon="bx-search"
-          placeholder="Buscar por código o nota…"
+          placeholder="Buscar por código, nota o producto…"
           aria-label="Buscar envío"
           className={styles.search}
           value={search}
@@ -201,48 +205,58 @@ export const TransferListPage = () => {
           }
         />
       ) : (
-        <DataTable
-          caption="Envíos"
-          columns={columns}
-          rows={filtered}
-          rowKey={(transfer) => transfer.id}
-          loading={isLoading}
-          actions={(transfer) => (
-            <IconButton
-              icon="bx-show"
-              label={`Ver ${transfer.code}`}
-              tooltip="Ver detalle"
-              variant="brand"
-              size="sm"
-              onClick={() => openTransfer(transfer)}
-            />
-          )}
-          empty={
-            hasFilters ? (
-              <EmptyState
-                icon="bx-search-alt"
-                title="No se encontraron envíos"
-                description="Prueba con otro estado, almacén o código."
-                action={
-                  <Button variant="secondary" icon="bx-x" onClick={clearFilters}>
-                    Limpiar filtros
-                  </Button>
-                }
+        <div className={styles.pagedList} aria-busy={isPlaceholderData || undefined}>
+          <DataTable
+            caption="Envíos"
+            columns={columns}
+            rows={transfers}
+            rowKey={(transfer) => transfer.id}
+            loading={isLoading}
+            actions={(transfer) => (
+              <IconButton
+                icon="bx-show"
+                label={`Ver ${transfer.code}`}
+                tooltip="Ver detalle"
+                variant="brand"
+                size="sm"
+                onClick={() => openTransfer(transfer)}
               />
-            ) : (
-              <EmptyState
-                icon="bx-transfer"
-                title="Aún no hay envíos"
-                description="Mueve mercadería de un almacén a otro, incluso entre ciudades."
-                action={
-                  <Button icon="bx-plus" onClick={() => navigate('/inventory/transfers/new')}>
-                    Nuevo envío
-                  </Button>
-                }
-              />
-            )
-          }
-        />
+            )}
+            empty={
+              hasFilters ? (
+                <EmptyState
+                  icon="bx-search-alt"
+                  title="No se encontraron envíos"
+                  description="Prueba con otro estado, almacén, código o producto."
+                  action={
+                    <Button variant="secondary" icon="bx-x" onClick={clearFilters}>
+                      Limpiar filtros
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="bx-transfer"
+                  title="Aún no hay envíos"
+                  description="Mueve mercadería de un almacén a otro, incluso entre ciudades."
+                  action={
+                    <Button icon="bx-plus" onClick={() => navigate('/inventory/transfers/new')}>
+                      Nuevo envío
+                    </Button>
+                  }
+                />
+              )
+            }
+          />
+
+          <Pagination
+            page={list.page}
+            totalPages={totalPages}
+            onPageChange={list.goToPage}
+            totalItems={total}
+            pageSize={LIST_PAGE_SIZE}
+          />
+        </div>
       )}
     </div>
   );

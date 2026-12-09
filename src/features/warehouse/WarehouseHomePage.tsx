@@ -5,7 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import { useUserStore } from '../../store/userStore';
 import { useWarehouses } from '../../hooks/queries';
 import { useStockDispatches } from '../../hooks/inventory.queries';
-import type { DispatchStatus, StockDispatch } from '../../types';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { usePageCount, usePagedList } from '../../hooks/usePagedList';
+import { LIST_PAGE_SIZE, type ListFilters } from '../../api/inventory.api';
+import type { StockDispatch } from '../../types';
 import { formatDateTime } from '../../lib/dates';
 import { DISPATCH_STATUS_BADGES, DISPATCH_STATUS_LABELS } from '../../lib/labels';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -14,6 +17,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { IconButton } from '../../components/ui/IconButton';
 import { Badge } from '../../components/ui/Badge';
+import { Input } from '../../components/ui/Input';
+import { Pagination } from '../../components/ui/Pagination';
 import { SegmentedControl, type SegmentedOption } from '../../components/ui/SegmentedControl';
 import styles from '../inventory/components/InventoryPage.module.css';
 import homeStyles from './WarehouseHomePage.module.css';
@@ -42,21 +47,39 @@ const EMPTY_TEXT: Record<Tab, { title: string; description: string }> = {
 const hasOpenIncident = (dispatch: StockDispatch) =>
   (dispatch.stock_dispatch_incidents ?? []).some((incident) => incident.status === 'abierta');
 
-/* Inicio del almacenero: las salidas de SU almacén (la base no le deja ver otras).
-   Las por armar primero, de la más antigua a la más nueva: así se atienden en orden. */
+/* Inicio del almacenero: las salidas de SU almacén (la base no le deja ver otras),
+   de a 50 por página. Las por armar, de la más antigua a la más nueva: así se
+   atienden en orden. El resto, lo más reciente primero. */
 export const WarehouseHomePage = () => {
   const navigate = useNavigate();
   const { profile } = useUserStore();
   const [tab, setTab] = useState<Tab>('por_armar');
+  const [search, setSearch] = useState('');
+  const searchTerm = useDebouncedValue(search.trim());
+
+  const filters = useMemo<ListFilters>(
+    () => ({
+      search: searchTerm,
+      status: tab === 'todas' ? null : tab,
+      order: tab === 'por_armar' ? 'asc' : 'desc',
+    }),
+    [searchTerm, tab]
+  );
+  const list = usePagedList(filters);
 
   const { data: warehouses = [], isLoading: warehousesLoading } = useWarehouses();
-  const { data: dispatches = [], isLoading, isFetching, error, refetch } = useStockDispatches();
+  const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useStockDispatches(
+    filters,
+    list.page,
+    !!profile?.warehouse_id
+  );
+  const totalPages = usePageCount(data?.total, list);
 
   const warehouse = warehouses.find((item) => item.id === profile?.warehouse_id);
-
-  const countOf = (status: DispatchStatus) => dispatches.filter((dispatch) => dispatch.status === status).length;
-  const pending = countOf('por_armar');
-  const observed = countOf('observada');
+  const rows = data?.rows ?? [];
+  // Contadores de todo su almacén (no dependen de la pestaña ni de la búsqueda)
+  const pending = data?.por_armar ?? 0;
+  const observed = data?.observada ?? 0;
 
   const tabOptions: SegmentedOption<Tab>[] = [
     { value: 'por_armar', label: pending > 0 ? `Por armar (${pending})` : 'Por armar' },
@@ -64,12 +87,6 @@ export const WarehouseHomePage = () => {
     { value: 'despachada', label: 'Despachadas' },
     { value: 'todas', label: 'Todas' },
   ];
-
-  const rows = useMemo(() => {
-    const list = tab === 'todas' ? dispatches : dispatches.filter((dispatch) => dispatch.status === tab);
-    // Por armar: la más antigua primero. El resto: lo más reciente primero (ya viene así).
-    return tab === 'por_armar' ? [...list].sort((a, b) => a.id - b.id) : list;
-  }, [dispatches, tab]);
 
   const openDispatch = (dispatch: StockDispatch) => navigate(`/warehouse/dispatches/${dispatch.id}`);
 
@@ -171,6 +188,19 @@ export const WarehouseHomePage = () => {
         <SegmentedControl options={tabOptions} value={tab} onChange={setTab} ariaLabel="Qué salidas ver" />
       </div>
 
+      <div className={styles.toolbar} ref={list.topRef}>
+        <Input
+          type="search"
+          icon="bx-search"
+          placeholder="Buscar por código, tienda, nota o producto…"
+          aria-label="Buscar salida"
+          className={styles.search}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch('')}
+        />
+      </div>
+
       {error ? (
         <EmptyState
           tone="danger"
@@ -184,24 +214,49 @@ export const WarehouseHomePage = () => {
           }
         />
       ) : (
-        <DataTable
-          caption="Salidas de mi almacén"
-          columns={columns}
-          rows={rows}
-          rowKey={(dispatch) => dispatch.id}
-          loading={isLoading}
-          actions={(dispatch) => (
-            <IconButton
-              icon={dispatch.status === 'por_armar' ? 'bx-package' : 'bx-show'}
-              label={`${dispatch.status === 'por_armar' ? 'Armar' : 'Ver'} ${dispatch.code}`}
-              tooltip={dispatch.status === 'por_armar' ? 'Armar' : 'Ver detalle'}
-              variant="brand"
-              size="sm"
-              onClick={() => openDispatch(dispatch)}
-            />
-          )}
-          empty={<EmptyState icon="bx-package" title={EMPTY_TEXT[tab].title} description={EMPTY_TEXT[tab].description} />}
-        />
+        <div className={styles.pagedList} aria-busy={isPlaceholderData || undefined}>
+          <DataTable
+            caption="Salidas de mi almacén"
+            columns={columns}
+            rows={rows}
+            rowKey={(dispatch) => dispatch.id}
+            loading={isLoading}
+            actions={(dispatch) => (
+              <IconButton
+                icon={dispatch.status === 'por_armar' ? 'bx-package' : 'bx-show'}
+                label={`${dispatch.status === 'por_armar' ? 'Armar' : 'Ver'} ${dispatch.code}`}
+                tooltip={dispatch.status === 'por_armar' ? 'Armar' : 'Ver detalle'}
+                variant="brand"
+                size="sm"
+                onClick={() => openDispatch(dispatch)}
+              />
+            )}
+            empty={
+              searchTerm ? (
+                <EmptyState
+                  icon="bx-search-alt"
+                  title="No se encontraron salidas"
+                  description="Prueba con otro código, tienda o producto."
+                  action={
+                    <Button variant="secondary" icon="bx-x" onClick={() => setSearch('')}>
+                      Limpiar búsqueda
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState icon="bx-package" title={EMPTY_TEXT[tab].title} description={EMPTY_TEXT[tab].description} />
+              )
+            }
+          />
+
+          <Pagination
+            page={list.page}
+            totalPages={totalPages}
+            onPageChange={list.goToPage}
+            totalItems={data?.total ?? 0}
+            pageSize={LIST_PAGE_SIZE}
+          />
+        </div>
       )}
     </div>
   );

@@ -1,8 +1,11 @@
 // src/features/inventory/stock/StockPage.tsx
 
 import { useMemo, useState } from 'react';
-import { useStock } from '../../../hooks/inventory.queries';
+import { useStockPage } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePageCount, usePagedList } from '../../../hooks/usePagedList';
+import { LIST_PAGE_SIZE, type StockFilters } from '../../../api/inventory.api';
 import { useUserStore } from '../../../store/userStore';
 import type { StockRow } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
@@ -15,6 +18,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { Input } from '../../../components/ui/Input';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import { SegmentedControl, type SegmentedOption } from '../../../components/ui/SegmentedControl';
 import styles from '../components/InventoryPage.module.css';
@@ -37,7 +41,7 @@ const ZERO_OPTIONS: SegmentedOption<ZeroFilter>[] = [
   { value: 'all', label: 'Todos' },
 ];
 
-/* Consulta simple del stock actual mientras se prueban los flujos.
+/* Stock actual, de a 50 por página (la base filtra, busca y pagina).
    Stock = lo que hay físicamente. Comprometido = reservado en envíos en proceso
    y salidas por armar u observadas. Disponible = stock − comprometido.
    En tránsito = enviado hacia este almacén.
@@ -51,14 +55,30 @@ export const StockPage = () => {
   const [warehouseFilter, setWarehouseFilter] = useState<string>(ALL);
   const [search, setSearch] = useState('');
   const [zeroFilter, setZeroFilter] = useState<ZeroFilter>('with');
+  const searchTerm = useDebouncedValue(search.trim());
 
   const warehouseId = isWarehouseUser ? ownWarehouseId : warehouseFilter === ALL ? null : Number(warehouseFilter);
-  const { data: rows = [], isLoading, isFetching, error, refetch } = useStock(
-    warehouseId,
+  const filters = useMemo<StockFilters>(
+    () => ({
+      warehouse_id: warehouseId,
+      search: searchTerm,
+      // "Con stock": tiene algo físico o algo en camino hacia aquí
+      only_with_stock: zeroFilter === 'with',
+    }),
+    [warehouseId, searchTerm, zeroFilter]
+  );
+  const list = usePagedList(filters);
+  const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useStockPage(
+    filters,
+    list.page,
     !isWarehouseUser || ownWarehouseId !== null
   );
+  const totalPages = usePageCount(data?.total, list);
   const { data: warehouses = [] } = useWarehouses();
   const ownWarehouse = warehouses.find((warehouse) => warehouse.id === ownWarehouseId);
+
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
 
   const warehouseOptions = useMemo<SelectOption[]>(
     () => [
@@ -72,19 +92,6 @@ export const StockPage = () => {
     ],
     [warehouses]
   );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return rows.filter((row) => {
-      // "Con stock": tiene algo físico o algo en camino hacia aquí
-      if (zeroFilter === 'with' && row.quantity <= 0 && row.in_transit_qty <= 0) return false;
-      return (
-        !term ||
-        row.product_name.toLowerCase().includes(term) ||
-        (row.product_code ?? '').toLowerCase().includes(term)
-      );
-    });
-  }, [rows, search, zeroFilter]);
 
   const allColumns: DataTableColumn<StockRow>[] = [
     {
@@ -160,7 +167,9 @@ export const StockPage = () => {
   // El almacenero solo ve su almacén: la columna sobra
   const columns = isWarehouseUser ? allColumns.filter((column) => column.key !== 'warehouse') : allColumns;
 
-  const count = `${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}`;
+  // Con búsqueda o con un almacén elegido (el almacenero siempre ve el suyo)
+  const hasFilters = searchTerm !== '' || (!isWarehouseUser && warehouseId !== null);
+  const count = `${total} ${total === 1 ? 'producto' : 'productos'}`;
   const subtitle = isLoading
     ? 'Cargando…'
     : isWarehouseUser
@@ -179,7 +188,7 @@ export const StockPage = () => {
         }
       />
 
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} ref={list.topRef}>
         <Input
           type="search"
           icon="bx-search"
@@ -221,27 +230,37 @@ export const StockPage = () => {
           }
         />
       ) : (
-        <DataTable
-          caption="Stock actual"
-          columns={columns}
-          rows={filtered}
-          rowKey={(row) => `${row.warehouse_id}-${row.product_id}`}
-          loading={isLoading}
-          skeletonRows={6}
-          empty={
-            <EmptyState
-              icon="bx-box"
-              title={rows.length === 0 ? 'Aún no hay stock' : 'Nada con esos filtros'}
-              description={
-                rows.length === 0
-                  ? isWarehouseUser
-                    ? 'Aún no hay mercadería registrada en tu almacén.'
-                    : 'El stock aparece cuando registras ingresos o recibes envíos.'
-                  : 'Prueba con otro almacén o muestra también los productos en cero.'
-              }
-            />
-          }
-        />
+        <div className={styles.pagedList} aria-busy={isPlaceholderData || undefined}>
+          <DataTable
+            caption="Stock actual"
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => `${row.warehouse_id}-${row.product_id}`}
+            loading={isLoading}
+            skeletonRows={6}
+            empty={
+              <EmptyState
+                icon="bx-box"
+                title={hasFilters ? 'Nada con esos filtros' : 'Aún no hay stock'}
+                description={
+                  hasFilters
+                    ? 'Prueba con otro almacén o nombre, o muestra también los productos en cero.'
+                    : isWarehouseUser
+                      ? 'Aún no hay mercadería registrada en tu almacén.'
+                      : 'El stock aparece cuando registras ingresos o recibes envíos.'
+                }
+              />
+            }
+          />
+
+          <Pagination
+            page={list.page}
+            totalPages={totalPages}
+            onPageChange={list.goToPage}
+            totalItems={total}
+            pageSize={LIST_PAGE_SIZE}
+          />
+        </div>
       )}
     </div>
   );

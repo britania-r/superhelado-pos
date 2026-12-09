@@ -9,6 +9,7 @@ import type { ProductType, ProductWithDetails } from '../../../../types';
 import { getErrorMessage } from '../../../../lib/errors';
 import { PRODUCT_TYPE_DESCRIPTIONS, PRODUCT_TYPE_LABELS, categoryFitsProduct } from '../../../../lib/labels';
 import { formatNumber, parseDecimal, parseWhole } from '../../../../lib/quantity';
+import { formatDocDate } from '../../../../lib/dates';
 import { cx } from '../../../../lib/cx';
 import { Field } from '../../../../components/ui/Field';
 import { Input } from '../../../../components/ui/Input';
@@ -38,6 +39,10 @@ interface ProductFormData {
   unit_id: string;
   /** Cuánto trae la presentación (solo caja, paquete, plancha y balde) */
   unit_factor: string;
+  /** Código opcional (A1, B12…) */
+  code: string;
+  /** Precio de compra por presentación, como texto ('' = sin precio) */
+  purchase_price: string;
   imageFile?: FileList;
   storePrices: StorePriceField[];
 }
@@ -118,6 +123,8 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
               detailed.unit_factor && detailed.units && detailed.units.factor === null
                 ? String(Number(detailed.unit_factor))
                 : '',
+            code: detailed.code ?? '',
+            purchase_price: detailed.purchase_price != null ? String(Number(detailed.purchase_price)) : '',
             storePrices: detailed.store_products.map((link) => ({
               store_id: link.store_id,
               price: link.price,
@@ -140,6 +147,8 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
         product_type: 'venta',
         unit_id: '',
         unit_factor: '',
+        code: '',
+        purchase_price: '',
         storePrices: [],
       });
     }
@@ -220,6 +229,15 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
   const needsFactor = tracksInventory && !!selectedUnit && selectedUnit.factor === null;
   const factorIsKg = selectedUnit?.base === 'kg';
 
+  /** Precio de compra: vacío = sin precio; hasta 4 decimales */
+  const readPrice = (text: string): { value: number | null; invalid: boolean } => {
+    const clean = text.trim().replace(',', '.');
+    if (clean === '') return { value: null, invalid: false };
+    if (!/^\d+(\.\d{1,4})?$/.test(clean)) return { value: null, invalid: true };
+    return { value: Number(clean), invalid: false };
+  };
+  const priceDate = productToEdit?.purchase_price_date;
+
   /** Cuánto trae, leído de la casilla; null si no es válido */
   const readFactor = (text: string) => {
     if (factorIsKg) {
@@ -258,6 +276,8 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
           product_type: type,
           unit_id: type !== 'venta' && data.unit_id ? Number(data.unit_id) : null,
           unit_factor: type !== 'venta' && needsFactor ? readFactor(data.unit_factor ?? '') : null,
+          code: data.code?.trim() || null,
+          purchase_price: type !== 'venta' ? readPrice(data.purchase_price ?? '').value : null,
           imageFile: data.imageFile?.[0],
           image_url: productToEdit?.image_url,
           storePrices: (type === 'almacen' ? [] : data.storePrices ?? []).map((sp) => ({
@@ -299,6 +319,23 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
               placeholder="Helado de fresa"
               autoComplete="off"
               {...register('name', { required: 'El nombre es obligatorio' })}
+            />
+          </Field>
+
+          <Field
+            label="Código"
+            htmlFor="product-code"
+            error={errors.code?.message}
+            hint="Opcional, no se repite. Ej.: A1. Sirve para buscar el producto en inventario."
+          >
+            <Input
+              id="product-code"
+              icon="bx-barcode"
+              autoComplete="off"
+              placeholder="A1"
+              {...register('code', {
+                validate: (value) => (value ?? '').trim().length <= 30 || 'Hasta 30 caracteres',
+              })}
             />
           </Field>
 
@@ -382,6 +419,31 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
                     !needsFactor ||
                     readFactor(value ?? '') !== null ||
                     (factorIsKg ? 'Escribe los kilos, con hasta 2 decimales' : 'Escribe un número entero, 2 o más'),
+                })}
+              />
+            </Field>
+          )}
+
+          {tracksInventory && (
+            <Field
+              label={`Precio de compra${selectedUnit ? ` por ${selectedUnit.name.toLowerCase()}` : ''}`}
+              htmlFor="product-purchase-price"
+              error={errors.purchase_price?.message}
+              hint={
+                priceDate
+                  ? `Precio del ${formatDocDate(priceDate)}. Se actualiza solo con cada ingreso.`
+                  : 'Opcional. Se actualiza solo con cada ingreso; el precio de venta va por tienda.'
+              }
+            >
+              <Input
+                id="product-purchase-price"
+                icon="bx-money"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                {...register('purchase_price', {
+                  validate: (value) =>
+                    !readPrice(value ?? '').invalid || 'Escribe el precio con hasta 4 decimales (ej. 48.50)',
                 })}
               />
             </Field>

@@ -4,12 +4,14 @@ import { useMemo } from 'react';
 import type { InventoryProduct } from '../../../types';
 import { PRODUCT_TYPE_LABELS, describeUnit } from '../../../lib/labels';
 import { formatQuantity, round2 } from '../../../lib/quantity';
+import { formatCurrency } from '../../../lib/formatters';
+import { Input } from '../../../components/ui/Input';
 import { cx } from '../../../lib/cx';
 import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import { SegmentedControl, type SegmentedOption } from '../../../components/ui/SegmentedControl';
-import { getLineInfo, newLine, type ItemLine, type LineDirection } from './itemLines';
+import { getLineInfo, lineTotal, newLine, parsePrice, type ItemLine, type LineDirection } from './itemLines';
 import { QuantityInputs } from './QuantityInputs';
 import styles from './ItemLinesEditor.module.css';
 
@@ -31,6 +33,8 @@ interface ItemLinesEditorProps {
   stockLabel?: string;
   /** Las líneas nuevas suman o restan (envíos: restan del origen) */
   newLineDirection?: LineDirection;
+  /** Ingresos: cada línea lleva su precio por presentación (se llena con el del producto) */
+  withPrice?: boolean;
   /** Error por línea (key → mensaje) */
   errors?: Record<string, string>;
   disabled?: boolean;
@@ -48,6 +52,7 @@ export const ItemLinesEditor = ({
   stock,
   stockLabel = 'Stock actual',
   newLineDirection = 'add',
+  withPrice = false,
   errors = {},
   disabled = false,
 }: ItemLinesEditorProps) => {
@@ -82,7 +87,10 @@ export const ItemLinesEditor = ({
             .map((item) => ({
               value: item.id,
               label: item.name,
-              description: `${describeUnit(item.units)} · ${PRODUCT_TYPE_LABELS[item.product_type]}`,
+              // El código va en la descripción: así también se busca por código
+              description: [item.code, describeUnit(item.units), PRODUCT_TYPE_LABELS[item.product_type]]
+                .filter(Boolean)
+                .join(' · '),
               icon: 'bx-package',
             }));
 
@@ -101,7 +109,16 @@ export const ItemLinesEditor = ({
                   searchPlaceholder="Buscar producto…"
                   emptyMessage="No hay productos de inventario con ese nombre"
                   className={styles.product}
-                  onChange={(productId) => updateLine(line.key, { productId })}
+                  onChange={(productId) => {
+                    // En ingresos, el precio se llena con el último precio de compra del producto
+                    const chosen = productsById.get(productId);
+                    const price = !withPrice
+                      ? line.price
+                      : chosen?.purchase_price != null
+                        ? String(Number(chosen.purchase_price))
+                        : '';
+                    updateLine(line.key, { productId, price });
+                  }}
                 />
 
                 {withDirection && (
@@ -125,6 +142,28 @@ export const ItemLinesEditor = ({
                     onChange={(value) => updateLine(line.key, value)}
                   />
                 </div>
+
+                {withPrice && (
+                  <div className={styles.price}>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0.00"
+                      icon="bx-money"
+                      value={line.price}
+                      disabled={disabled || !product}
+                      invalid={!!error && parsePrice(line.price).invalid}
+                      aria-label={`Precio por ${product ? product.units.name.toLowerCase() : 'presentación'}, línea ${index + 1}`}
+                      onChange={(event) =>
+                        updateLine(line.key, { price: event.target.value.replace(/[^\d.,]/g, '') })
+                      }
+                    />
+                    <span className={styles.priceLabel}>
+                      {product ? `por ${product.units.name.toLowerCase()}` : 'precio'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <IconButton
@@ -149,6 +188,15 @@ export const ItemLinesEditor = ({
                     {product && units !== null && units > 0 && (
                       <span>= {formatQuantity(units, product.units)}</span>
                     )}
+                    {withPrice && product && units !== null && units > 0 && (() => {
+                      const price = parsePrice(line.price);
+                      if (price.invalid) return null;
+                      return price.value === null ? (
+                        <span className={styles.noPrice}>Sin precio</span>
+                      ) : (
+                        <span>Total {formatCurrency(lineTotal(price.value, units, product.units.factor))}</span>
+                      );
+                    })()}
                     {product && current !== null && (
                       <span>
                         {stockLabel}: {formatQuantity(current, product.units)}

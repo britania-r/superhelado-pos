@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useProductDetails, useDeleteProduct, useSetStoreProductActive } from '../../../hooks/queries';
-import { formatCurrency } from '../../../lib/formatters';
+import { formatCurrency, formatPrice } from '../../../lib/formatters';
+import { formatDocDate } from '../../../lib/dates';
 import { PRODUCT_TYPE_LABELS, describeUnit, presentationOf } from '../../../lib/labels';
 import { getErrorMessage } from '../../../lib/errors';
 import { cx } from '../../../lib/cx';
@@ -181,6 +182,10 @@ export const ProductDetailPage = () => {
               <dt>Tipo</dt>
               <dd>{PRODUCT_TYPE_LABELS[product.product_type ?? 'venta']}</dd>
             </div>
+            <div>
+              <dt>Código</dt>
+              <dd>{product.code || <span className={styles.empty}>Sin código</span>}</dd>
+            </div>
             {product.product_type !== 'venta' && (
               <div>
                 <dt>Presentación</dt>
@@ -189,6 +194,22 @@ export const ProductDetailPage = () => {
                     describeUnit(presentationOf(product.units, product.unit_factor))
                   ) : (
                     <span className={styles.empty}>Sin presentación</span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {product.product_type !== 'venta' && (
+              <div>
+                <dt>Precio de compra</dt>
+                <dd>
+                  {product.purchase_price != null ? (
+                    <>
+                      {formatPrice(Number(product.purchase_price))}
+                      {product.units ? ` por ${product.units.name.toLowerCase()}` : ''}
+                      {product.purchase_price_date ? `\ndel ${formatDocDate(product.purchase_price_date)}` : ''}
+                    </>
+                  ) : (
+                    <span className={styles.empty}>Sin precio</span>
                   )}
                 </dd>
               </div>

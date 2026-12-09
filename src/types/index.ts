@@ -95,6 +95,12 @@ export type Product = {
   unit_id: number | null;
   /** Cuánto trae la presentación de este producto (caja x 24 → 24); null en productos solo de venta */
   unit_factor: number | null;
+  /** Código opcional (A1, B12…); no se repite */
+  code: string | null;
+  /** Precio de compra por presentación (solo productos de inventario) */
+  purchase_price: number | null;
+  /** Fecha de ese precio (del último ingreso o del último cambio a mano) */
+  purchase_price_date: string | null;
   created_at?: string;
 };
 
@@ -381,6 +387,9 @@ export type InventoryProduct = {
   image_url: string | null;
   unit_id: number;
   unit_factor: number;
+  code: string | null;
+  /** Último precio de compra por presentación; null si nunca se registró */
+  purchase_price: number | null;
   /** Presentación con lo que trae este producto */
   units: Presentation;
 };
@@ -441,12 +450,22 @@ export type StockEntry = {
   created_at: string;
   warehouses: DocumentWarehouse;
   profiles: { full_name: string | null } | null;
+  /** Suma de los totales de las líneas con precio (S/) */
+  total_amount: number;
+  /** Líneas registradas sin precio */
+  unpriced_items: number;
   /** En la lista llega como [{ count }] */
   stock_entry_items?: { count: number }[];
 };
 
+/** Línea de un ingreso: con su precio por presentación y su total (null = sin precio) */
+export type EntryItem = DocumentItem & {
+  unit_price: number | null;
+  line_total: number | null;
+};
+
 export type StockEntryDetail = Omit<StockEntry, 'stock_entry_items'> & {
-  stock_entry_items: DocumentItem[];
+  stock_entry_items: EntryItem[];
   /** Ajustes que corrigen este ingreso */
   stock_adjustments: {
     id: number;
@@ -479,6 +498,8 @@ export type StockAdjustmentDetail = Omit<StockAdjustment, 'stock_adjustment_item
 export type DocumentItemInput = {
   product_id: string;
   quantity: number;
+  /** Solo ingresos: precio por presentación; null = sin precio */
+  unit_price?: number | null;
 };
 
 /* ─── Envíos (fase 3) ─── */

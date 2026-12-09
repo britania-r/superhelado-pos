@@ -7,6 +7,7 @@ import { useWarehouses } from '../../../hooks/queries';
 import { useCreateEntry, useInventoryProducts, useStock } from '../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../lib/errors';
 import { todayInLima } from '../../../lib/dates';
+import { formatCurrency } from '../../../lib/formatters';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Field } from '../../../components/ui/Field';
 import { Textarea } from '../../../components/ui/Textarea';
@@ -16,7 +17,7 @@ import { Alert } from '../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SearchableSelect, type SelectOption } from '../../../components/ui/SearchableSelect';
 import { ItemLinesEditor } from '../components/ItemLinesEditor';
-import { newLine, validateLines, type ItemLine } from '../components/itemLines';
+import { lineTotal, newLine, validateLines, type ItemLine } from '../components/itemLines';
 import styles from '../components/InventoryPage.module.css';
 
 export const EntryFormPage = () => {
@@ -52,7 +53,17 @@ export const EntryFormPage = () => {
     [warehouses]
   );
 
-  const validation = validateLines(lines, productsById);
+  const validation = validateLines(lines, productsById, { withPrice: true });
+
+  /* Total del ingreso: solo las líneas con precio; las demás se cuentan como "sin precio" */
+  const totals = validation.items.reduce(
+    (acc, item) => {
+      const product = productsById.get(item.product_id);
+      if (item.unit_price == null || !product) return { ...acc, unpriced: acc.unpriced + 1 };
+      return { ...acc, amount: acc.amount + lineTotal(item.unit_price, item.quantity, product.units.factor) };
+    },
+    { amount: 0, unpriced: 0 }
+  );
   const warehouseError = submitted && !warehouseId ? 'Elige el almacén' : undefined;
   const lineErrors = submitted ? validation.errors : {};
   const formError = submitted ? validation.formError : null;
@@ -136,7 +147,10 @@ export const EntryFormPage = () => {
         <section className={styles.card} aria-labelledby="entry-items-title">
           <header className={styles.cardHeader}>
             <h2 id="entry-items-title" className={styles.cardTitle}>Productos</h2>
-            <p className={styles.cardHint}>Cantidad = presentaciones enteras + unidades sueltas (ej. 5 cientos + 40 sueltas).</p>
+            <p className={styles.cardHint}>
+              Cantidad = presentaciones + sueltas (ej. 5 cajas + 3). El precio es por presentación y se llena con el
+              último precio de compra; al guardar, el producto toma el precio nuevo.
+            </p>
           </header>
 
           {products.length === 0 && !productsLoading ? (
@@ -150,9 +164,22 @@ export const EntryFormPage = () => {
               lines={lines}
               onChange={setLines}
               stock={selectedWarehouse !== null ? stock : undefined}
+              withPrice
               errors={lineErrors}
               disabled={createEntry.isPending}
             />
+          )}
+
+          {validation.items.length > 0 && (
+            <div className={styles.totalBar}>
+              <span className={styles.totalLabel}>Total del ingreso</span>
+              <span className={styles.totalAmount}>{formatCurrency(totals.amount)}</span>
+              {totals.unpriced > 0 && (
+                <span className={styles.totalNote}>
+                  {totals.unpriced === 1 ? '1 producto sin precio' : `${totals.unpriced} productos sin precio`}
+                </span>
+              )}
+            </div>
           )}
 
           {formError && <Alert tone="danger">{formError}</Alert>}
@@ -174,8 +201,9 @@ export const EntryFormPage = () => {
         message={
           <>
             Se sumarán <strong>{itemCount} {itemCount === 1 ? 'producto' : 'productos'}</strong> al stock de{' '}
-            <strong>{warehouseName}</strong>. Un ingreso no se puede borrar: si algo quedó mal, se corrige
-            desde su detalle con un ajuste.
+            <strong>{warehouseName}</strong> por <strong>{formatCurrency(totals.amount)}</strong>
+            {totals.unpriced > 0 && <> ({totals.unpriced} sin precio)</>}. Un ingreso no se puede borrar: si algo
+            quedó mal, se corrige desde su detalle con un ajuste.
           </>
         }
         confirmLabel="Registrar"

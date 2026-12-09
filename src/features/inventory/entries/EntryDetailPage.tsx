@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEntry } from '../../../hooks/inventory.queries';
-import type { DocumentItem } from '../../../types';
+import type { DocumentItem, EntryItem } from '../../../types';
 import { formatDateTime, formatDocDate } from '../../../lib/dates';
 import { formatQuantity, formatSignedQuantity, round2 } from '../../../lib/quantity';
+import { formatCurrency, formatPrice } from '../../../lib/formatters';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -18,7 +19,7 @@ import { CorrectEntryModal, type EntryLineToCorrect } from './components/Correct
 import styles from '../components/InventoryPage.module.css';
 
 interface EntryRow {
-  item: DocumentItem;
+  item: EntryItem;
   /** Suma de correcciones (unidades, con signo) */
   corrected: number;
   /** Códigos de los ajustes que lo corrigieron */
@@ -131,6 +132,30 @@ export const EntryDetailPage = () => {
         </span>
       ),
     },
+    {
+      key: 'price',
+      header: 'Precio',
+      render: (row) =>
+        row.item.unit_price === null ? (
+          <span className={styles.muted}>Sin precio</span>
+        ) : (
+          <span className={styles.qty}>
+            {formatPrice(Number(row.item.unit_price))}
+            {row.item.units ? ` / ${row.item.units.name.toLowerCase()}` : ''}
+          </span>
+        ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'right',
+      render: (row) =>
+        row.item.line_total === null ? (
+          <span className={styles.muted}>—</span>
+        ) : (
+          <span className={styles.qtyStrong}>{formatCurrency(Number(row.item.line_total))}</span>
+        ),
+    },
   ];
 
   return (
@@ -170,6 +195,13 @@ export const EntryDetailPage = () => {
               </dd>
             </div>
             <div>
+              <dt>Total</dt>
+              <dd>
+                {formatCurrency(Number(entry.total_amount))}
+                {entry.unpriced_items > 0 ? `\n${entry.unpriced_items} sin precio` : ''}
+              </dd>
+            </div>
+            <div>
               <dt>Nota</dt>
               <dd>{entry.note || <span className={styles.empty}>Sin nota</span>}</dd>
             </div>
@@ -186,7 +218,8 @@ export const EntryDetailPage = () => {
             )}
           </header>
           <p className={styles.cardHint}>
-            Si una cantidad quedó mal, usa “Corregir”: se crea un ajuste por la diferencia y el kardex conserva la historia.
+            Si una cantidad quedó mal, usa “Corregir”: se crea un ajuste por la diferencia y el kardex conserva la
+            historia. Los precios y el total son los de lo registrado.
           </p>
 
           <DataTable

@@ -99,6 +99,7 @@ export const ProductManagementPage = () => {
       if (statusFilter === 'hidden' && !isHiddenInPos(product, selectedStoreFilter)) return false;
 
       return product.name.toLowerCase().includes(lower) ||
+        (product.code?.toLowerCase().includes(lower) ?? false) ||
         (product.description?.toLowerCase().includes(lower) ?? false);
     });
   }, [allProducts, searchTerm, selectedStoreFilter, statusFilter, typeFilter]);
@@ -231,6 +232,7 @@ export const ProductManagementPage = () => {
                 className={styles.productName}
                 onClick={() => navigate(`/management/products/${product.id}`)}
               >
+                {product.code ? <span className={styles.productCode}>{product.code}</span> : null}
                 {product.name}
               </button>
               {product.product_type !== 'venta' && (
@@ -280,7 +282,7 @@ export const ProductManagementPage = () => {
         <Input
           type="search"
           icon="bx-search"
-          placeholder="Buscar producto…"
+          placeholder="Buscar por nombre o código…"
           aria-label="Buscar producto"
           className={styles.search}
           value={searchTerm}

@@ -6,6 +6,7 @@ import { useEntries } from '../../../hooks/inventory.queries';
 import { useWarehouses } from '../../../hooks/queries';
 import type { StockEntry } from '../../../types';
 import { formatDateTime, formatDocDate } from '../../../lib/dates';
+import { formatCurrency } from '../../../lib/formatters';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -86,6 +87,21 @@ export const EntryListPage = () => {
       header: 'Productos',
       align: 'center',
       render: (entry) => entry.stock_entry_items?.[0]?.count ?? 0,
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'right',
+      render: (entry) => {
+        const count = entry.stock_entry_items?.[0]?.count ?? 0;
+        if (entry.unpriced_items >= count) return <span className={styles.muted}>Sin precios</span>;
+        return (
+          <span className={styles.cellStack}>
+            <span className={styles.qtyStrong}>{formatCurrency(Number(entry.total_amount))}</span>
+            {entry.unpriced_items > 0 && <span className={styles.cellSub}>{entry.unpriced_items} sin precio</span>}
+          </span>
+        );
+      },
     },
     {
       key: 'by',

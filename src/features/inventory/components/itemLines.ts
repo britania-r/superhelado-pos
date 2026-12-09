@@ -20,13 +20,15 @@ export interface ItemLine {
   loose: string;
   /** Solo en ajustes: sumar o restar */
   direction: LineDirection;
+  /** Solo en ingresos: precio por presentación (texto de la casilla; vacío = sin precio) */
+  price: string;
 }
 
 let lineSeq = 0;
 
 export const newLine = (direction: LineDirection = 'add'): ItemLine => {
   lineSeq += 1;
-  return { key: `line-${lineSeq}`, productId: '', packs: '', loose: '', direction };
+  return { key: `line-${lineSeq}`, productId: '', packs: '', loose: '', direction, price: '' };
 };
 
 export interface LineInfo {
@@ -76,12 +78,26 @@ export interface LinesValidation {
 interface ValidateOptions {
   /** Stock actual por producto (unidad base), para avisar si se resta de más */
   stock?: Map<string, number>;
+  /** Ingresos: cada línea lleva su precio por presentación */
+  withPrice?: boolean;
 }
+
+/** Casilla de precio: hasta 4 decimales (punto o coma). value null = sin precio */
+export const parsePrice = (text: string): { value: number | null; invalid: boolean } => {
+  const clean = text.trim().replace(',', '.');
+  if (clean === '') return { value: null, invalid: false };
+  if (!/^\d+(\.\d{1,4})?$/.test(clean)) return { value: null, invalid: true };
+  return { value: Number(clean), invalid: false };
+};
+
+/** Total de la línea: precio por presentación × presentaciones (cantidad ÷ lo que trae), a 2 decimales */
+export const lineTotal = (price: number, units: number, factor: number) =>
+  Math.round(((price * units) / factor) * 100) / 100;
 
 export const validateLines = (
   lines: ItemLine[],
   productsById: Map<string, InventoryProduct>,
-  { stock }: ValidateOptions = {}
+  { stock, withPrice = false }: ValidateOptions = {}
 ): LinesValidation => {
   const errors: Record<string, string> = {};
   const items: DocumentItemInput[] = [];
@@ -106,9 +122,16 @@ export const validateLines = (
       }
     }
 
+    const price = withPrice ? parsePrice(line.price) : { value: null, invalid: false };
+    if (price.invalid) {
+      errors[line.key] = 'El precio va con hasta 4 decimales (ej. 48.50)';
+      return;
+    }
+
     items.push({
       product_id: product.id,
       quantity: info.units * (line.direction === 'remove' ? -1 : 1),
+      ...(withPrice ? { unit_price: price.value } : {}),
     });
   });
 

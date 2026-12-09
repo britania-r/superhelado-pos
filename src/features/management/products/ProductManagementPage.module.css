@@ -59,6 +59,16 @@
   transition: color var(--dur-fast) var(--ease-out);
 }
 
+.productCode {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
 .productName:hover {
   color: var(--brand-blue);
 }

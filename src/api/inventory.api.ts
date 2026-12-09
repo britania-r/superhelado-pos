@@ -45,7 +45,7 @@ const DOC_WAREHOUSE_SELECT = 'warehouses (name, city_id, cities (name))';
 export const getInventoryProducts = async (): Promise<InventoryProduct[]> => {
   const { data, error } = await supabase
     .from('products')
-    .select(`id, name, product_type, image_url, unit_id, unit_factor, ${UNIT_SELECT}`)
+    .select(`id, name, code, product_type, image_url, unit_id, unit_factor, purchase_price, ${UNIT_SELECT}`)
     .in('product_type', ['almacen', 'venta_almacen'])
     .order('name', { ascending: true });
 
@@ -65,7 +65,9 @@ export const getStock = async (warehouseId: number | null): Promise<StockRow[]> 
 export const getEntries = async (): Promise<StockEntry[]> => {
   const { data, error } = await supabase
     .from('stock_entries')
-    .select(`id, code, warehouse_id, entry_date, note, created_at, ${DOC_WAREHOUSE_SELECT}, profiles (full_name), stock_entry_items (count)`)
+    .select(
+      `id, code, warehouse_id, entry_date, note, created_at, total_amount, unpriced_items, ${DOC_WAREHOUSE_SELECT}, profiles (full_name), stock_entry_items (count)`
+    )
     .order('id', { ascending: false })
     .limit(LIST_LIMIT);
 
@@ -77,8 +79,9 @@ export const getEntry = async (id: number): Promise<StockEntryDetail | null> => 
   const { data, error } = await supabase
     .from('stock_entries')
     .select(`
-      id, code, warehouse_id, entry_date, note, created_at, ${DOC_WAREHOUSE_SELECT}, profiles (full_name),
-      stock_entry_items (${ITEM_SELECT}),
+      id, code, warehouse_id, entry_date, note, created_at, total_amount, unpriced_items,
+      ${DOC_WAREHOUSE_SELECT}, profiles (full_name),
+      stock_entry_items (${ITEM_SELECT}, unit_price, line_total),
       stock_adjustments (id, code, note, created_at, stock_adjustment_items (product_id, quantity))
     `)
     .eq('id', id)
@@ -93,6 +96,7 @@ export interface CreateEntryInput {
   warehouse_id: number;
   entry_date: string;
   note: string;
+  /** Cantidad en la unidad base y precio por presentación (null = sin precio) */
   items: DocumentItemInput[];
 }
 

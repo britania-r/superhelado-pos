@@ -5,7 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useEntry } from '../../../hooks/inventory.queries';
 import type { DocumentItem } from '../../../types';
 import { formatDateTime, formatDocDate } from '../../../lib/dates';
-import { formatQuantity, formatSignedQuantity } from '../../../lib/quantity';
+import { formatQuantity, formatSignedQuantity, round2 } from '../../../lib/quantity';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -44,7 +44,7 @@ export const EntryDetailPage = () => {
           adjustment.stock_adjustment_items
             .filter((adjItem) => adjItem.product_id === item.product_id)
             .forEach((adjItem) => {
-              corrected += adjItem.quantity;
+              corrected = round2(corrected + adjItem.quantity);
               corrections.push(adjustment.code);
             });
         });
@@ -127,7 +127,7 @@ export const EntryDetailPage = () => {
       header: 'Cantidad final',
       render: (row) => (
         <span className={styles.qtyStrong}>
-          {formatQuantity(row.item.quantity + row.corrected, row.item.units)}
+          {formatQuantity(round2(row.item.quantity + row.corrected), row.item.units)}
         </span>
       ),
     },
@@ -208,7 +208,7 @@ export const EntryDetailPage = () => {
                       productName: row.item.products?.name ?? 'Producto',
                       unit: row.item.units as NonNullable<DocumentItem['units']>,
                       registered: row.item.quantity,
-                      current: row.item.quantity + row.corrected,
+                      current: round2(row.item.quantity + row.corrected),
                     })
                   }
                 />

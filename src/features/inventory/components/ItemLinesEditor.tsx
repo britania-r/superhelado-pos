@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { InventoryProduct } from '../../../types';
 import { PRODUCT_TYPE_LABELS, describeUnit } from '../../../lib/labels';
-import { formatQuantity } from '../../../lib/quantity';
+import { formatQuantity, round2 } from '../../../lib/quantity';
 import { cx } from '../../../lib/cx';
 import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
@@ -72,7 +72,7 @@ export const ItemLinesEditor = ({
           const units = info.error ? null : info.units;
           const current = product && stock ? stock.get(product.id) ?? 0 : null;
           const signedUnits = units === null ? null : line.direction === 'remove' ? -units : units;
-          const remaining = current !== null && signedUnits !== null ? current + signedUnits : null;
+          const remaining = current !== null && signedUnits !== null ? round2(current + signedUnits) : null;
           const error = errors[line.key];
 
           /* Cada producto una sola vez: se ocultan los ya elegidos en otras líneas */

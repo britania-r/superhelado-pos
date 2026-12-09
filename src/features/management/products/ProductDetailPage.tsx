@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useProductDetails, useDeleteProduct, useSetStoreProductActive } from '../../../hooks/queries';
 import { formatCurrency } from '../../../lib/formatters';
-import { PRODUCT_TYPE_LABELS, describeUnit } from '../../../lib/labels';
+import { PRODUCT_TYPE_LABELS, describeUnit, presentationOf } from '../../../lib/labels';
 import { getErrorMessage } from '../../../lib/errors';
 import { cx } from '../../../lib/cx';
 import { Modal } from '../../../components/ui/Modal';
@@ -185,7 +185,11 @@ export const ProductDetailPage = () => {
               <div>
                 <dt>Presentación</dt>
                 <dd>
-                  {product.units ? describeUnit(product.units) : <span className={styles.empty}>Sin presentación</span>}
+                  {product.units ? (
+                    describeUnit(presentationOf(product.units, product.unit_factor))
+                  ) : (
+                    <span className={styles.empty}>Sin presentación</span>
+                  )}
                 </dd>
               </div>
             )}

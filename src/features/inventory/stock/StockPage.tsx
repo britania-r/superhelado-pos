@@ -23,8 +23,14 @@ const ALL = 'all';
 
 type ZeroFilter = 'with' | 'all';
 
-/** Presentación de la fila, para mostrar "5 cientos + 40 u · 540 u" */
-const unitOf = (row: StockRow) => ({ name: row.unit_name, plural: row.unit_plural, factor: row.unit_factor });
+/** Presentación de la fila, para mostrar "5 cajas + 3 u · 123 u" o "2 baldes + 3.5 kg · 43.5 kg" */
+const unitOf = (row: StockRow) => ({
+  name: row.unit_name,
+  plural: row.unit_plural,
+  factor: Number(row.unit_factor),
+  base: row.unit_base,
+  is_base: row.unit_is_base,
+});
 
 const ZERO_OPTIONS: SegmentedOption<ZeroFilter>[] = [
   { value: 'with', label: 'Con stock' },

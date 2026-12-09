@@ -1,13 +1,13 @@
 // src/features/inventory/components/itemLines.ts
 
 import type { DocumentItemInput, InventoryProduct } from '../../../types';
-import { formatMixed, formatQuantity, parseWhole } from '../../../lib/quantity';
+import { formatQuantity, looseWarning, quantityRule, readQuantity } from '../../../lib/quantity';
 
-/* Líneas de productos de un ingreso o ajuste mientras se editan.
-   La cantidad se escribe en dos casillas de números enteros:
-   presentaciones (cientos, millares…) + sueltas (unidades).
-   En productos por unidad solo se usa la casilla de sueltas.
-   Al guardar se envía el total en unidades. */
+/* Líneas de productos de un ingreso, ajuste, envío o salida mientras se editan.
+   La cantidad se escribe en dos casillas: presentaciones (cajas, millares,
+   baldes…) enteras + sueltas (unidades enteras o kilos con 2 decimales).
+   En presentaciones de una sola unidad (unidad, botella, kg) solo hay una casilla.
+   Al guardar se envía el total en la unidad base (unidades o kilos). */
 
 export type LineDirection = 'add' | 'remove';
 
@@ -16,7 +16,7 @@ export interface ItemLine {
   productId: string;
   /** Presentaciones enteras (texto de la casilla) */
   packs: string;
-  /** Unidades sueltas (texto de la casilla) */
+  /** Sueltas: unidades o kilos (texto de la casilla) */
   loose: string;
   /** Solo en ajustes: sumar o restar */
   direction: LineDirection;
@@ -30,7 +30,7 @@ export const newLine = (direction: LineDirection = 'add'): ItemLine => {
 };
 
 export interface LineInfo {
-  /** Total en unidades (sin signo); null si aún no se puede calcular */
+  /** Total en la unidad base (sin signo); null si aún no se puede calcular */
   units: number | null;
   /** Lo que impide guardar la línea */
   error?: string;
@@ -38,7 +38,7 @@ export interface LineInfo {
   warning?: string;
 }
 
-/** Lee las dos casillas de una línea y calcula el total en unidades */
+/** Lee las dos casillas de una línea y calcula el total en la unidad base */
 export const getLineInfo = (line: ItemLine, product: InventoryProduct | undefined): LineInfo => {
   const hasInput = line.packs.trim() !== '' || line.loose.trim() !== '';
 
@@ -46,30 +46,22 @@ export const getLineInfo = (line: ItemLine, product: InventoryProduct | undefine
     return { units: null, error: hasInput ? 'Elige el producto' : undefined };
   }
 
-  const factor = product.units.factor;
-  const packs = factor === 1 ? { value: null, invalid: false } : parseWhole(line.packs);
-  const loose = parseWhole(line.loose);
+  const read = readQuantity(line, product.units);
 
-  if (packs.invalid || loose.invalid) {
-    return { units: null, error: 'Usa solo números enteros, sin decimales ni signos' };
+  if (read.invalid) {
+    return { units: null, error: quantityRule(product.units) };
   }
-  if (packs.value === null && loose.value === null) {
+  if (read.empty || read.total === null) {
     return { units: null, error: 'Escribe la cantidad' };
   }
-
-  const units = (packs.value ?? 0) * factor + (loose.value ?? 0);
-  if (units <= 0) {
+  if (read.total <= 0) {
     return { units: 0, error: 'La cantidad debe ser mayor que cero' };
   }
 
-  let warning: string | undefined;
-  if (factor > 1 && loose.value !== null && loose.value >= factor) {
-    warning =
-      `Ojo: ${loose.value} sueltas forman ${formatMixed(loose.value, product.units)}. ` +
-      `En total se registrará ${formatQuantity(units, product.units)}.`;
-  }
+  const ojo = looseWarning(read.loose, product.units);
+  const warning = ojo ? `${ojo} En total se registrará ${formatQuantity(read.total, product.units)}.` : undefined;
 
-  return { units, warning };
+  return { units: read.total, warning };
 };
 
 export interface LinesValidation {
@@ -77,12 +69,12 @@ export interface LinesValidation {
   errors: Record<string, string>;
   /** Error general (sin líneas) */
   formError: string | null;
-  /** Listo para enviar: cantidades en unidades, con signo en ajustes */
+  /** Listo para enviar: cantidades en la unidad base, con signo en ajustes */
   items: DocumentItemInput[];
 }
 
 interface ValidateOptions {
-  /** Stock actual por producto (unidades), para avisar si se resta de más */
+  /** Stock actual por producto (unidad base), para avisar si se resta de más */
   stock?: Map<string, number>;
 }
 

@@ -25,19 +25,32 @@ import type {
 /** Cuántos documentos trae cada lista (los más recientes) */
 const LIST_LIMIT = 300;
 
-const ITEM_SELECT = 'id, product_id, unit_id, quantity_in_unit, quantity, products (name), units (id, name, plural, abbreviation, factor)';
+const UNIT_SELECT = 'units (id, name, plural, abbreviation, factor, base, is_base)';
+const ITEM_SELECT = `id, product_id, unit_id, quantity_in_unit, quantity, unit_factor, products (name), ${UNIT_SELECT}`;
+
+/* La presentación del catálogo no sabe cuánto trae una caja o un balde: eso
+   lo define cada producto (y cada línea guarda lo que traía ese día).
+   Aquí se arma la presentación completa, así el resto de la app solo usa
+   units.factor sin preguntarse de dónde viene. */
+type WithUnit = { unit_factor: number | null; units: { factor: number | null } | null };
+
+const withFactor = <T extends WithUnit>(row: T): T =>
+  ({
+    ...row,
+    units: row.units ? { ...row.units, factor: Number(row.unit_factor ?? row.units.factor ?? 1) } : null,
+  }) as T;
 const DOC_WAREHOUSE_SELECT = 'warehouses (name, city_id, cities (name))';
 
 // ─── Productos de inventario ───
 export const getInventoryProducts = async (): Promise<InventoryProduct[]> => {
   const { data, error } = await supabase
     .from('products')
-    .select('id, name, product_type, image_url, unit_id, units (id, name, plural, abbreviation, factor)')
+    .select(`id, name, product_type, image_url, unit_id, unit_factor, ${UNIT_SELECT}`)
     .in('product_type', ['almacen', 'venta_almacen'])
     .order('name', { ascending: true });
 
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as InventoryProduct[];
+  return ((data ?? []) as unknown as InventoryProduct[]).map(withFactor);
 };
 
 // ─── Stock ───
@@ -72,7 +85,8 @@ export const getEntry = async (id: number): Promise<StockEntryDetail | null> => 
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data as unknown as StockEntryDetail | null;
+  const entry = data as unknown as StockEntryDetail | null;
+  return entry && { ...entry, stock_entry_items: entry.stock_entry_items.map(withFactor) };
 };
 
 export interface CreateEntryInput {
@@ -112,7 +126,8 @@ export const getAdjustment = async (id: number): Promise<StockAdjustmentDetail |
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data as unknown as StockAdjustmentDetail | null;
+  const adjustment = data as unknown as StockAdjustmentDetail | null;
+  return adjustment && { ...adjustment, stock_adjustment_items: adjustment.stock_adjustment_items.map(withFactor) };
 };
 
 export interface CreateAdjustmentInput {
@@ -164,7 +179,8 @@ export const getTransfer = async (id: number): Promise<StockTransferDetail | nul
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data as unknown as StockTransferDetail | null;
+  const transfer = data as unknown as StockTransferDetail | null;
+  return transfer && { ...transfer, stock_transfer_items: transfer.stock_transfer_items.map(withFactor) };
 };
 
 export interface TransferInput {
@@ -254,7 +270,8 @@ export const getDispatch = async (id: number): Promise<StockDispatchDetail | nul
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data as unknown as StockDispatchDetail | null;
+  const dispatch = data as unknown as StockDispatchDetail | null;
+  return dispatch && { ...dispatch, stock_dispatch_items: dispatch.stock_dispatch_items.map(withFactor) };
 };
 
 export interface DispatchInput {

@@ -6,7 +6,7 @@ import type { DispatchIncident, StockDispatchDetail } from '../../../../types';
 import type { IncidentAdjustReason } from '../../../../api/inventory.api';
 import { useResolveIncident } from '../../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../../lib/errors';
-import { formatQuantity } from '../../../../lib/quantity';
+import { formatQuantity, round2 } from '../../../../lib/quantity';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
 import { Textarea } from '../../../../components/ui/Textarea';
@@ -99,7 +99,7 @@ export const ResolveIncidentModal = ({ dispatch, incident, onClose }: ResolveInc
             {missingItems.map((item) => (
               <li key={item.id}>
                 <strong>{item.products?.name ?? 'Producto'}</strong>:{' '}
-                {formatQuantity(item.quantity - (item.quantity_dispatched ?? 0), item.units)}
+                {formatQuantity(round2(item.quantity - (item.quantity_dispatched ?? 0)), item.units)}
               </li>
             ))}
           </ul>

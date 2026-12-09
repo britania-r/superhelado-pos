@@ -12,7 +12,7 @@ import {
   useUpdateTransfer,
 } from '../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../lib/errors';
-import { splitUnits } from '../../../lib/quantity';
+import { round2, toQuantityText } from '../../../lib/quantity';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Field } from '../../../components/ui/Field';
 import { Textarea } from '../../../components/ui/Textarea';
@@ -61,26 +61,22 @@ export const TransferFormPage = () => {
     setDestinationId(String(transfer.destination_warehouse_id));
     setNote(transfer.note ?? '');
     setLines(
-      transfer.stock_transfer_items.map((item) => {
-        const factor = item.units?.factor ?? 1;
-        const split = splitUnits(item.quantity, factor);
-        return {
-          ...newLine('remove'),
-          productId: item.product_id,
-          packs: factor > 1 && split.packs > 0 ? String(split.packs) : '',
-          loose: split.loose > 0 || factor === 1 ? String(split.loose) : '',
-        };
-      })
+      transfer.stock_transfer_items.map((item) => ({
+        ...newLine('remove'),
+        productId: item.product_id,
+        // Con la presentación de hoy del producto: así cuadra con lo que se valida al guardar
+        ...toQuantityText(item.quantity, productsById.get(item.product_id)?.units ?? item.units),
+      }))
     );
     setLoadedFrom(transfer.id);
-  }, [transfer, products.length, loadedFrom]);
+  }, [transfer, products.length, productsById, loadedFrom]);
 
   /* Disponible en el origen. Al editar, lo que este mismo envío ya reserva vuelve a estar disponible para él. */
   const available = useMemo(() => {
     const map = new Map(stockRows.map((row) => [row.product_id, row.available_qty]));
     if (transfer && transfer.origin_warehouse_id === selectedOrigin) {
       transfer.stock_transfer_items.forEach((item) => {
-        map.set(item.product_id, (map.get(item.product_id) ?? 0) + item.quantity);
+        map.set(item.product_id, round2((map.get(item.product_id) ?? 0) + item.quantity));
       });
     }
     return map;

@@ -5,7 +5,14 @@ import toast from 'react-hot-toast';
 import type { DispatchItem, StockDispatchDetail } from '../../../../types';
 import { useDispatchGoods } from '../../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../../lib/errors';
-import { formatMixed, formatQuantity, parseWhole, splitUnits } from '../../../../lib/quantity';
+import {
+  formatQuantity,
+  looseWarning,
+  quantityRule,
+  readQuantity,
+  round2,
+  toQuantityText,
+} from '../../../../lib/quantity';
 import { cx } from '../../../../lib/cx';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
@@ -31,33 +38,24 @@ interface QtyInput {
 
 interface LineCheck {
   item: DispatchItem;
-  /** Despachado en unidades; null si la casilla no se puede leer */
+  /** Despachado en la unidad base; null si la casilla no se puede leer */
   dispatched: number | null;
   error?: string;
   warning?: string;
 }
 
 /** Casillas con lo pedido: lo normal es que salga completo */
-const fullInput = (item: DispatchItem): QtyInput => {
-  const factor = item.units?.factor ?? 1;
-  const split = splitUnits(item.quantity, factor);
-  return {
-    packs: factor > 1 ? String(split.packs) : '',
-    loose: factor > 1 && split.loose === 0 ? '' : String(split.loose),
-  };
-};
+const fullInput = (item: DispatchItem): QtyInput => toQuantityText(item.quantity, item.units);
 
 const checkLine = (item: DispatchItem, input: QtyInput | undefined, inStock: number | undefined): LineCheck => {
-  const factor = item.units?.factor ?? 1;
-  const packs = factor === 1 ? { value: null, invalid: false } : parseWhole(input?.packs ?? '');
-  const loose = parseWhole(input?.loose ?? '');
+  const read = readQuantity(input ?? { packs: '', loose: '' }, item.units);
 
-  if (packs.invalid || loose.invalid) {
-    return { item, dispatched: null, error: 'Usa solo números enteros' };
+  if (read.invalid) {
+    return { item, dispatched: null, error: quantityRule(item.units) };
   }
 
   // Ambas casillas vacías = no sale nada de este producto
-  const dispatched = (packs.value ?? 0) * factor + (loose.value ?? 0);
+  const dispatched = read.total ?? 0;
 
   if (dispatched > item.quantity) {
     return {
@@ -75,12 +73,7 @@ const checkLine = (item: DispatchItem, input: QtyInput | undefined, inStock: num
     };
   }
 
-  const warning =
-    factor > 1 && loose.value !== null && loose.value >= factor
-      ? `Ojo: ${loose.value} sueltas forman ${formatMixed(loose.value, item.units)}.`
-      : undefined;
-
-  return { item, dispatched, warning };
+  return { item, dispatched, warning: looseWarning(read.loose, item.units) };
 };
 
 /* El almacenero confirma lo que sale. Lo despachado se descuenta del almacén.
@@ -167,7 +160,7 @@ export const DispatchGoodsModal = ({ dispatch, stock, isOpen, onClose }: Dispatc
             const { item } = check;
             const input = inputs[item.id] ?? { packs: '', loose: '' };
             const inStock = stockOf(item.product_id);
-            const missing = check.dispatched !== null && !check.error ? item.quantity - check.dispatched : 0;
+            const missing = check.dispatched !== null && !check.error ? round2(item.quantity - check.dispatched) : 0;
             const showError = submitted && check.error;
 
             return (

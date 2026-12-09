@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { useCancelTransfer, useSendTransfer, useTransfer } from '../../../hooks/inventory.queries';
 import type { TransferItem } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
-import { formatQuantity } from '../../../lib/quantity';
+import { formatQuantity, round2 } from '../../../lib/quantity';
 import { getErrorMessage } from '../../../lib/errors';
 import { TRANSFER_STATUS_BADGES, TRANSFER_STATUS_LABELS } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
@@ -161,7 +161,7 @@ export const TransferDetailPage = () => {
         key: 'missing',
         header: 'Faltante',
         render: (item) => {
-          const missing = item.quantity - (item.quantity_received ?? 0);
+          const missing = round2(item.quantity - (item.quantity_received ?? 0));
           return missing > 0 ? (
             <span className={cx(styles.qty, styles.negative)}>{formatQuantity(missing, item.units)}</span>
           ) : (

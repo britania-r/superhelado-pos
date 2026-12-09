@@ -13,7 +13,7 @@ import {
 import { useUserStore } from '../../../store/userStore';
 import type { DispatchIncident, DispatchItem } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
-import { formatQuantity } from '../../../lib/quantity';
+import { formatQuantity, round2 } from '../../../lib/quantity';
 import { getErrorMessage } from '../../../lib/errors';
 import { DISPATCH_STATUS_BADGES, DISPATCH_STATUS_LABELS } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
@@ -193,7 +193,7 @@ export const DispatchDetailPage = ({ mode }: DispatchDetailPageProps) => {
         key: 'missing',
         header: 'Faltante',
         render: (item) => {
-          const missing = item.quantity - (item.quantity_dispatched ?? 0);
+          const missing = round2(item.quantity - (item.quantity_dispatched ?? 0));
           return missing > 0 ? (
             <span className={cx(styles.qty, styles.negative)}>{formatQuantity(missing, item.units)}</span>
           ) : (

@@ -1,12 +1,13 @@
 // src/features/inventory/components/QuantityInputs.tsx
 
-import type { Unit } from '../../../types';
+import type { Presentation } from '../../../types';
+import { allowsDecimals } from '../../../lib/quantity';
 import { Input } from '../../../components/ui/Input';
 import styles from './QuantityInputs.module.css';
 
 interface QuantityInputsProps {
-  /** Presentación del producto; null mientras no se elija producto */
-  unit: Pick<Unit, 'plural' | 'factor'> | null;
+  /** Presentación del producto (con lo que trae); null mientras no se elija producto */
+  unit: Pick<Presentation, 'name' | 'plural' | 'factor' | 'base' | 'is_base'> | null;
   packs: string;
   loose: string;
   onChange: (value: { packs: string; loose: string }) => void;
@@ -18,8 +19,9 @@ interface QuantityInputsProps {
   id?: string;
 }
 
-/* Cantidad en dos casillas de números enteros: presentaciones + sueltas.
-   Productos por unidad (factor 1): una sola casilla. */
+/* Cantidad en dos casillas: presentaciones (enteras) + sueltas.
+   Las sueltas son unidades enteras, o kilos con hasta 2 decimales.
+   Presentaciones de una sola unidad (unidad, botella, kg): una sola casilla. */
 export const QuantityInputs = ({
   unit,
   packs,
@@ -31,14 +33,32 @@ export const QuantityInputs = ({
   id,
 }: QuantityInputsProps) => {
   const suffix = labelSuffix ? ` (${labelSuffix})` : '';
-  const onlyUnits = !unit || unit.factor === 1;
+  const single = !unit || unit.factor === 1;
+  const decimals = allowsDecimals(unit?.base);
 
-  /* Solo dígitos: el teclado del celular muestra números y no se aceptan decimales */
+  /* Solo dígitos: el teclado del celular muestra números */
   const digits = (text: string) => text.replace(/[^\d]/g, '');
+  /* Kilos: dígitos y un separador decimal (punto o coma) */
+  const decimal = (text: string) => {
+    const clean = text.replace(/[^\d.,]/g, '').replace(',', '.');
+    const [whole, ...rest] = clean.split('.');
+    return rest.length > 0 ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
+  };
+
+  /* Nombre de la casilla de sueltas */
+  const looseLabel = single
+    ? unit && !unit.is_base
+      ? unit.plural.toLowerCase()
+      : decimals
+        ? 'kg'
+        : 'unidades'
+    : decimals
+      ? 'kg sueltos'
+      : 'sueltas';
 
   return (
     <div className={styles.group}>
-      {!onlyUnits && (
+      {!single && (
         <>
           <div className={styles.box}>
             <Input
@@ -61,18 +81,20 @@ export const QuantityInputs = ({
 
       <div className={styles.box}>
         <Input
-          id={onlyUnits ? id : undefined}
+          id={single ? id : undefined}
           type="text"
-          inputMode="numeric"
+          inputMode={decimals ? 'decimal' : 'numeric'}
           autoComplete="off"
           placeholder="0"
           value={loose}
           disabled={disabled || !unit}
           invalid={invalid}
-          aria-label={`${onlyUnits ? 'Unidades' : 'Sueltas'}${suffix}`}
-          onChange={(event) => onChange({ packs, loose: digits(event.target.value) })}
+          aria-label={`${looseLabel}${suffix}`}
+          onChange={(event) =>
+            onChange({ packs, loose: decimals ? decimal(event.target.value) : digits(event.target.value) })
+          }
         />
-        <span className={styles.label}>{onlyUnits ? 'unidades' : 'sueltas'}</span>
+        <span className={styles.label}>{looseLabel}</span>
       </div>
     </div>
   );

@@ -5,7 +5,14 @@ import toast from 'react-hot-toast';
 import type { StockTransferDetail, TransferItem } from '../../../../types';
 import { useConfirmTransfer } from '../../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../../lib/errors';
-import { formatMixed, formatQuantity, parseWhole, splitUnits } from '../../../../lib/quantity';
+import {
+  formatQuantity,
+  looseWarning,
+  quantityRule,
+  readQuantity,
+  round2,
+  toQuantityText,
+} from '../../../../lib/quantity';
 import { cx } from '../../../../lib/cx';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
@@ -29,33 +36,24 @@ interface ReceivedInput {
 
 interface LineCheck {
   item: TransferItem;
-  /** Recibido en unidades; null si la casilla no se puede leer */
+  /** Recibido en la unidad base; null si la casilla no se puede leer */
   received: number | null;
   error?: string;
   warning?: string;
 }
 
 /** Casillas con lo enviado: lo normal es que llegue completo */
-const fullInput = (item: TransferItem): ReceivedInput => {
-  const factor = item.units?.factor ?? 1;
-  const split = splitUnits(item.quantity, factor);
-  return {
-    packs: factor > 1 ? String(split.packs) : '',
-    loose: factor > 1 && split.loose === 0 ? '' : String(split.loose),
-  };
-};
+const fullInput = (item: TransferItem): ReceivedInput => toQuantityText(item.quantity, item.units);
 
 const checkLine = (item: TransferItem, input: ReceivedInput | undefined): LineCheck => {
-  const factor = item.units?.factor ?? 1;
-  const packs = factor === 1 ? { value: null, invalid: false } : parseWhole(input?.packs ?? '');
-  const loose = parseWhole(input?.loose ?? '');
+  const read = readQuantity(input ?? { packs: '', loose: '' }, item.units);
 
-  if (packs.invalid || loose.invalid) {
-    return { item, received: null, error: 'Usa solo números enteros' };
+  if (read.invalid) {
+    return { item, received: null, error: quantityRule(item.units) };
   }
 
   // Ambas casillas vacías = no llegó nada
-  const received = (packs.value ?? 0) * factor + (loose.value ?? 0);
+  const received = read.total ?? 0;
   if (received > item.quantity) {
     return {
       item,
@@ -64,12 +62,7 @@ const checkLine = (item: TransferItem, input: ReceivedInput | undefined): LineCh
     };
   }
 
-  const warning =
-    factor > 1 && loose.value !== null && loose.value >= factor
-      ? `Ojo: ${loose.value} sueltas forman ${formatMixed(loose.value, item.units)}.`
-      : undefined;
-
-  return { item, received, warning };
+  return { item, received, warning: looseWarning(read.loose, item.units) };
 };
 
 /* Confirma la llegada de un envío. Lo recibido entra al destino;
@@ -150,7 +143,7 @@ export const ConfirmReceiptModal = ({ transfer, isOpen, onClose }: ConfirmReceip
           {checks.map((check, index) => {
             const { item } = check;
             const input = inputs[item.id] ?? { packs: '', loose: '' };
-            const missing = check.received !== null && !check.error ? item.quantity - check.received : 0;
+            const missing = check.received !== null && !check.error ? round2(item.quantity - check.received) : 0;
             const showError = submitted && check.error;
 
             return (

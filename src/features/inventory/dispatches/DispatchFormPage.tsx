@@ -13,7 +13,7 @@ import {
 } from '../../../hooks/inventory.queries';
 import type { DispatchInput } from '../../../api/inventory.api';
 import { getErrorMessage } from '../../../lib/errors';
-import { splitUnits } from '../../../lib/quantity';
+import { round2, toQuantityText } from '../../../lib/quantity';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Field } from '../../../components/ui/Field';
 import { Textarea } from '../../../components/ui/Textarea';
@@ -68,26 +68,22 @@ export const DispatchFormPage = () => {
     setStoreId(dispatch.store_id);
     setNote(dispatch.note ?? '');
     setLines(
-      dispatch.stock_dispatch_items.map((item) => {
-        const factor = item.units?.factor ?? 1;
-        const split = splitUnits(item.quantity, factor);
-        return {
-          ...newLine('remove'),
-          productId: item.product_id,
-          packs: factor > 1 && split.packs > 0 ? String(split.packs) : '',
-          loose: split.loose > 0 || factor === 1 ? String(split.loose) : '',
-        };
-      })
+      dispatch.stock_dispatch_items.map((item) => ({
+        ...newLine('remove'),
+        productId: item.product_id,
+        // Con la presentación de hoy del producto: así cuadra con lo que se valida al guardar
+        ...toQuantityText(item.quantity, productsById.get(item.product_id)?.units ?? item.units),
+      }))
     );
     setLoadedFrom(dispatch.id);
-  }, [dispatch, products.length, loadedFrom]);
+  }, [dispatch, products.length, productsById, loadedFrom]);
 
   /* Disponible en el almacén. Al editar, lo que esta misma salida ya reserva vuelve a estar disponible para ella. */
   const available = useMemo(() => {
     const map = new Map(stockRows.map((row) => [row.product_id, row.available_qty]));
     if (dispatch && dispatch.warehouse_id === selectedWarehouse) {
       dispatch.stock_dispatch_items.forEach((item) => {
-        map.set(item.product_id, (map.get(item.product_id) ?? 0) + item.quantity);
+        map.set(item.product_id, round2((map.get(item.product_id) ?? 0) + item.quantity));
       });
     }
     return map;

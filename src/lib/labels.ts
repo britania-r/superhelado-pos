@@ -10,6 +10,7 @@ import type {
   TransferStatus,
   Unit,
 } from '../types';
+import { baseLabel, formatNumber } from './quantity';
 
 /* Textos para mostrar en pantalla (los valores de la BD no cambian) */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -67,9 +68,21 @@ export const categoryFitsProduct = (productType: ProductType, categoryType: Cate
 /** ¿La categoría aparece en el punto de venta? */
 export const isSaleCategory = (type: CategoryType) => type !== 'almacen';
 
-/** "Millar · 1000 u" (la unidad sola queda "Unidad") */
-export const describeUnit = (unit: Pick<Unit, 'name' | 'factor'>) =>
-  unit.factor === 1 ? unit.name : `${unit.name} · ${unit.factor} u`;
+/**
+ * "Caja · 24 u", "Balde · 20 kg", "Millar · 1,000 u".
+ * Las de una sola unidad quedan con su nombre: "Unidad", "Botella", "Kg".
+ * Sin lo que trae (caja aún sin definir): solo "Caja".
+ */
+export const describeUnit = (unit: Pick<Unit, 'name' | 'base' | 'factor'>) =>
+  unit.factor === null || unit.factor === 1
+    ? unit.name
+    : `${unit.name} · ${formatNumber(unit.factor)} ${baseLabel(unit.base)}`;
+
+/** Presentación del catálogo con lo que trae un producto */
+export const presentationOf = (unit: Unit, factor: number | null | undefined): Unit & { factor: number } => ({
+  ...unit,
+  factor: Number(factor ?? unit.factor ?? 1),
+});
 
 export const ADJUSTMENT_REASON_LABELS: Record<AdjustmentReason, string> = {
   error_registro: 'Error de registro',

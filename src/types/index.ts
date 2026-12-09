@@ -48,13 +48,24 @@ export type Warehouse = {
   created_at?: string;
 };
 
-/** Presentación de un producto de inventario. El stock se guarda en unidades. */
+/** En qué se cuenta el stock: unidades (enteras) o kilos (hasta 2 decimales) */
+export type UnitBase = 'unidad' | 'kg';
+
+/** Presentación del catálogo: unidad, docena, caja, balde… */
 export type Unit = {
   id: number;
   name: string;
   plural: string;
   abbreviation: string;
-  /** Unidades que tiene la presentación (docena = 12) */
+  /** Cuánto trae (docena = 12). null = lo define cada producto (caja, paquete, plancha, balde) */
+  factor: number | null;
+  base: UnitBase;
+  /** La presentación es la unidad base misma (Unidad, Kg) */
+  is_base: boolean;
+};
+
+/** Presentación ya con lo que trae: la de un producto o la de una línea de documento */
+export type Presentation = Omit<Unit, 'factor'> & {
   factor: number;
 };
 
@@ -82,6 +93,8 @@ export type Product = {
   product_type: ProductType;
   /** Presentación; null en productos solo de venta */
   unit_id: number | null;
+  /** Cuánto trae la presentación de este producto (caja x 24 → 24); null en productos solo de venta */
+  unit_factor: number | null;
   created_at?: string;
 };
 
@@ -367,7 +380,9 @@ export type InventoryProduct = {
   product_type: ProductType;
   image_url: string | null;
   unit_id: number;
-  units: Unit;
+  unit_factor: number;
+  /** Presentación con lo que trae este producto */
+  units: Presentation;
 };
 
 /** Fila de inv_stock(): saldo de un producto en un almacén (cantidades en unidades) */
@@ -381,7 +396,10 @@ export type StockRow = {
   unit_id: number;
   unit_name: string;
   unit_plural: string;
+  /** Cuánto trae la presentación de este producto */
   unit_factor: number;
+  unit_base: UnitBase;
+  unit_is_base: boolean;
   /** Stock físico en el almacén */
   quantity: number;
   /** En envíos en proceso que salen de este almacén */
@@ -401,8 +419,11 @@ export type DocumentItem = {
   unit_id: number;
   quantity_in_unit: number;
   quantity: number;
+  /** Lo que traía la presentación cuando se registró la línea */
+  unit_factor: number;
   products: { name: string } | null;
-  units: Unit | null;
+  /** Presentación de la línea, con lo que traía ese día */
+  units: Presentation | null;
 };
 
 type DocumentWarehouse = {

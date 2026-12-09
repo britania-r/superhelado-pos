@@ -8,6 +8,7 @@ import { useCategories, useStores, useUnits, useUpsertProduct } from '../../../.
 import type { ProductType, ProductWithDetails } from '../../../../types';
 import { getErrorMessage } from '../../../../lib/errors';
 import { PRODUCT_TYPE_DESCRIPTIONS, PRODUCT_TYPE_LABELS, categoryFitsProduct } from '../../../../lib/labels';
+import { formatNumber, parseDecimal, parseWhole } from '../../../../lib/quantity';
 import { cx } from '../../../../lib/cx';
 import { Field } from '../../../../components/ui/Field';
 import { Input } from '../../../../components/ui/Input';
@@ -35,6 +36,8 @@ interface ProductFormData {
   product_type: ProductType;
   /** Presentación, como texto para el selector ('' = sin elegir) */
   unit_id: string;
+  /** Cuánto trae la presentación (solo caja, paquete, plancha y balde) */
+  unit_factor: string;
   imageFile?: FileList;
   storePrices: StorePriceField[];
 }
@@ -110,6 +113,11 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
             category_id: detailed.category_id ?? 0,
             product_type: detailed.product_type ?? 'venta',
             unit_id: detailed.unit_id ? String(detailed.unit_id) : '',
+            // Solo caja, paquete, plancha y balde muestran cuánto trae; en las fijas lo pone la base
+            unit_factor:
+              detailed.unit_factor && detailed.units && detailed.units.factor === null
+                ? String(Number(detailed.unit_factor))
+                : '',
             storePrices: detailed.store_products.map((link) => ({
               store_id: link.store_id,
               price: link.price,
@@ -125,7 +133,15 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
     if (productToEdit) {
       loadAndPopulateForm(productToEdit);
     } else {
-      reset({ name: '', description: '', category_id: 0, product_type: 'venta', unit_id: '', storePrices: [] });
+      reset({
+        name: '',
+        description: '',
+        category_id: 0,
+        product_type: 'venta',
+        unit_id: '',
+        unit_factor: '',
+        storePrices: [],
+      });
     }
     setSelectedFileName(null);
   }, [productToEdit, reset]);
@@ -177,16 +193,42 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
           ? undefined
           : 'Opcional en productos de solo almacén.';
 
+  /* Presentaciones: las fijas dicen cuánto traen; en caja, paquete, plancha y balde lo indica cada producto */
   const unitOptions = useMemo<SelectOption[]>(
     () =>
       units.map((unit) => ({
         value: String(unit.id),
         label: unit.name,
-        description: unit.factor === 1 ? 'Se cuenta de a uno' : `${unit.factor} unidades`,
-        icon: 'bx-cube',
+        description:
+          unit.factor === null
+            ? unit.base === 'kg'
+              ? 'Indicas cuántos kilos trae'
+              : 'Indicas cuántas unidades trae'
+            : unit.factor === 1
+              ? unit.base === 'kg'
+                ? 'Por kilo, con decimales'
+                : 'Se cuenta de a uno'
+              : `${formatNumber(unit.factor)} unidades`,
+        icon: unit.base === 'kg' ? 'bx-shopping-bag' : 'bx-cube',
       })),
     [units]
   );
+
+  const watchUnitId = watch('unit_id');
+  const selectedUnit = units.find((unit) => String(unit.id) === watchUnitId);
+  /* Caja, paquete, plancha o balde: el producto indica cuánto trae */
+  const needsFactor = tracksInventory && !!selectedUnit && selectedUnit.factor === null;
+  const factorIsKg = selectedUnit?.base === 'kg';
+
+  /** Cuánto trae, leído de la casilla; null si no es válido */
+  const readFactor = (text: string) => {
+    if (factorIsKg) {
+      const kilos = parseDecimal(text);
+      return !kilos.invalid && kilos.value !== null && kilos.value > 0 ? kilos.value : null;
+    }
+    const count = parseWhole(text);
+    return !count.invalid && count.value !== null && count.value >= 2 ? count.value : null;
+  };
 
   /* Tiendas que perdería al pasarlo a solo almacén */
   const storesToRemove = !sellsInStores ? fields.length : 0;
@@ -215,6 +257,7 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
           category_id: data.category_id > 0 ? data.category_id : null,
           product_type: type,
           unit_id: type !== 'venta' && data.unit_id ? Number(data.unit_id) : null,
+          unit_factor: type !== 'venta' && needsFactor ? readFactor(data.unit_factor ?? '') : null,
           imageFile: data.imageFile?.[0],
           image_url: productToEdit?.image_url,
           storePrices: (type === 'almacen' ? [] : data.storePrices ?? []).map((sp) => ({
@@ -303,7 +346,7 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
                       loading={unitsLoading}
                       searchable={false}
                       label="Presentación"
-                      placeholder="Unidad, docena, ciento…"
+                      placeholder="Unidad, caja, kg…"
                       onBlur={field.onBlur}
                       onChange={field.onChange}
                     />
@@ -312,6 +355,37 @@ export const ProductForm = ({ productToEdit, onFormSubmit, onCancel }: ProductFo
               </Field>
             )}
           </div>
+
+          {needsFactor && selectedUnit && (
+            <Field
+              label={
+                factorIsKg
+                  ? `¿Cuántos kilos trae cada ${selectedUnit.name.toLowerCase()}?`
+                  : `¿Cuántas unidades trae cada ${selectedUnit.name.toLowerCase()}?`
+              }
+              htmlFor="product-unit-factor"
+              error={errors.unit_factor?.message}
+              hint={
+                factorIsKg
+                  ? 'Ej.: 20 o 12.5. El stock se lleva en kilos.'
+                  : 'Ej.: 24. El stock se lleva en unidades; cambiarlo después no mueve el stock.'
+              }
+              required
+            >
+              <Input
+                id="product-unit-factor"
+                inputMode={factorIsKg ? 'decimal' : 'numeric'}
+                autoComplete="off"
+                placeholder={factorIsKg ? '20' : '24'}
+                {...register('unit_factor', {
+                  validate: (value) =>
+                    !needsFactor ||
+                    readFactor(value ?? '') !== null ||
+                    (factorIsKg ? 'Escribe los kilos, con hasta 2 decimales' : 'Escribe un número entero, 2 o más'),
+                })}
+              />
+            </Field>
+          )}
 
           {storesToRemove > 0 && (
             <p className={styles.typeWarning} role="status">

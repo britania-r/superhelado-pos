@@ -7,7 +7,7 @@ import type { ProductType, ProductWithDetails } from '../types';
 const PRODUCT_WITH_STORES_SELECT = `
   *,
   categories (name),
-  units (id, name, plural, abbreviation, factor),
+  units (id, name, plural, abbreviation, factor, base, is_base),
   store_products (store_id, price, is_active, stores (name))
 `;
 
@@ -101,6 +101,8 @@ export interface UpsertProductData {
   product_type: ProductType;
   /** Presentación; se ignora en productos solo de venta */
   unit_id: number | null;
+  /** Cuánto trae la presentación (solo caja, paquete, plancha y balde; en las demás lo pone la base) */
+  unit_factor: number | null;
   imageFile?: File;
   image_url?: string | null; // Para pasar la URL existente
   /** Vacío en productos de solo almacén */
@@ -135,6 +137,7 @@ export const upsertProduct = async (productData: UpsertProductData, existingProd
       image_url: imageUrl,
       product_type: productData.product_type,
       unit_id: productData.product_type === 'venta' ? null : productData.unit_id,
+      unit_factor: productData.product_type === 'venta' ? null : productData.unit_factor,
       stores: sellsInStores
         ? productData.storePrices.map((sp) => ({
             store_id: sp.store_id,

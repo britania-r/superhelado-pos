@@ -2,10 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import type { Unit } from '../../../../types';
+import type { Presentation } from '../../../../types';
 import { useCreateAdjustment } from '../../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../../lib/errors';
-import { formatMixed, formatQuantity, formatSignedQuantity, parseWhole, splitUnits } from '../../../../lib/quantity';
+import {
+  formatQuantity,
+  formatSignedQuantity,
+  looseWarning,
+  quantityRule,
+  readQuantity,
+  round2,
+  toQuantityText,
+} from '../../../../lib/quantity';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
 import { Textarea } from '../../../../components/ui/Textarea';
@@ -18,10 +26,11 @@ import styles from '../../components/InventoryPage.module.css';
 export interface EntryLineToCorrect {
   productId: string;
   productName: string;
-  unit: Unit;
-  /** Lo registrado en el ingreso (unidades) */
+  /** Presentación de la línea, con lo que trae */
+  unit: Presentation;
+  /** Lo registrado en el ingreso (unidad base) */
   registered: number;
-  /** Lo registrado más las correcciones anteriores (unidades) */
+  /** Lo registrado más las correcciones anteriores (unidad base) */
   current: number;
 }
 
@@ -46,34 +55,28 @@ export const CorrectEntryModal = ({ entryId, entryCode, warehouseName, line, onC
   // Al abrir, las casillas muestran la cantidad que figura hoy
   useEffect(() => {
     if (!line) return;
-    const split = splitUnits(line.current, line.unit.factor);
-    setPacks(line.unit.factor > 1 ? String(split.packs) : '');
-    setLoose(String(split.loose));
+    const text = toQuantityText(line.current, line.unit);
+    setPacks(text.packs);
+    setLoose(text.loose);
     setNote('');
     setSubmitted(false);
   }, [line]);
 
   if (!line) return null;
 
-  const factor = line.unit.factor;
-  const packsValue = factor === 1 ? { value: null, invalid: false } : parseWhole(packs);
-  const looseValue = parseWhole(loose);
-  const isEmpty = packsValue.value === null && looseValue.value === null;
-  const newUnits =
-    packsValue.invalid || looseValue.invalid || isEmpty
-      ? null
-      : (packsValue.value ?? 0) * factor + (looseValue.value ?? 0);
-  const delta = newUnits === null ? null : newUnits - line.current;
+  const read = readQuantity({ packs, loose }, line.unit);
+  const newUnits = read.total;
+  const delta = newUnits === null ? null : round2(newUnits - line.current);
 
   let error: string | undefined;
-  if (packsValue.invalid || looseValue.invalid) error = 'Usa solo números enteros';
-  else if (isEmpty) error = 'Escribe la cantidad correcta (puede ser 0)';
+  if (read.invalid) error = quantityRule(line.unit);
+  else if (read.empty) error = 'Escribe la cantidad correcta (puede ser 0)';
   else if (delta === 0) error = 'Es la misma cantidad que ya figura';
 
+  const ojo = looseWarning(read.loose, line.unit);
   const warning =
-    !error && factor > 1 && looseValue.value !== null && looseValue.value >= factor && newUnits !== null
-      ? `Ojo: ${looseValue.value} sueltas forman ${formatMixed(looseValue.value, line.unit)}. ` +
-        `La cantidad correcta quedará en ${formatQuantity(newUnits, line.unit)}.`
+    !error && ojo && newUnits !== null
+      ? `${ojo} La cantidad correcta quedará en ${formatQuantity(newUnits, line.unit)}.`
       : null;
 
   const handleSubmit = async () => {

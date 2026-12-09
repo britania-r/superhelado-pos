@@ -6,6 +6,7 @@ import { useEntry } from '../../../hooks/inventory.queries';
 import type { DocumentItem, EntryItem } from '../../../types';
 import { formatDateTime, formatDocDate } from '../../../lib/dates';
 import { formatQuantity, formatSignedQuantity, round2 } from '../../../lib/quantity';
+import { productLabel } from '../../../lib/labels';
 import { formatCurrency, formatPrice } from '../../../lib/formatters';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -101,7 +102,7 @@ export const EntryDetailPage = () => {
       width: '30%',
       strong: true,
       mobile: 'title',
-      render: (row) => row.item.products?.name ?? 'Producto eliminado',
+      render: (row) => productLabel(row.item.products),
     },
     {
       key: 'registered',
@@ -238,7 +239,7 @@ export const EntryDetailPage = () => {
                   onClick={() =>
                     setLineToCorrect({
                       productId: row.item.product_id,
-                      productName: row.item.products?.name ?? 'Producto',
+                      productName: productLabel(row.item.products, 'Producto'),
                       unit: row.item.units as NonNullable<DocumentItem['units']>,
                       registered: row.item.quantity,
                       current: round2(row.item.quantity + row.corrected),

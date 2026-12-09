@@ -6,7 +6,7 @@ import { useAdjustment } from '../../../hooks/inventory.queries';
 import type { DocumentItem } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatSignedQuantity } from '../../../lib/quantity';
-import { ADJUSTMENT_REASON_LABELS } from '../../../lib/labels';
+import { ADJUSTMENT_REASON_LABELS, productLabel } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -78,7 +78,7 @@ export const AdjustmentDetailPage = () => {
       width: '45%',
       strong: true,
       mobile: 'title',
-      render: (item) => item.products?.name ?? 'Producto eliminado',
+      render: (item) => productLabel(item.products),
     },
     {
       key: 'quantity',

@@ -15,7 +15,7 @@ import type { DispatchIncident, DispatchItem } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatQuantity, round2 } from '../../../lib/quantity';
 import { getErrorMessage } from '../../../lib/errors';
-import { DISPATCH_STATUS_BADGES, DISPATCH_STATUS_LABELS } from '../../../lib/labels';
+import { DISPATCH_STATUS_BADGES, DISPATCH_STATUS_LABELS, productLabel } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -154,7 +154,7 @@ export const DispatchDetailPage = ({ mode }: DispatchDetailPageProps) => {
       width: '30%',
       strong: true,
       mobile: 'title',
-      render: (item) => item.products?.name ?? 'Producto eliminado',
+      render: (item) => productLabel(item.products),
     },
     {
       key: 'requested',

@@ -7,7 +7,7 @@ import { useUserStore } from '../../../store/userStore';
 import type { StockRow } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatQuantity } from '../../../lib/quantity';
-import { PRODUCT_TYPE_LABELS } from '../../../lib/labels';
+import { PRODUCT_TYPE_LABELS, productLabel } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -78,7 +78,11 @@ export const StockPage = () => {
     return rows.filter((row) => {
       // "Con stock": tiene algo físico o algo en camino hacia aquí
       if (zeroFilter === 'with' && row.quantity <= 0 && row.in_transit_qty <= 0) return false;
-      return !term || row.product_name.toLowerCase().includes(term);
+      return (
+        !term ||
+        row.product_name.toLowerCase().includes(term) ||
+        (row.product_code ?? '').toLowerCase().includes(term)
+      );
     });
   }, [rows, search, zeroFilter]);
 
@@ -90,7 +94,7 @@ export const StockPage = () => {
       mobile: 'title',
       render: (row) => (
         <span className={styles.cellStack}>
-          <strong>{row.product_name}</strong>
+          <strong>{productLabel({ name: row.product_name, code: row.product_code })}</strong>
           {row.product_type === 'venta_almacen' && (
             <span>
               <Badge tone="accent" icon="bx-transfer-alt">{PRODUCT_TYPE_LABELS.venta_almacen}</Badge>
@@ -179,7 +183,7 @@ export const StockPage = () => {
         <Input
           type="search"
           icon="bx-search"
-          placeholder="Buscar producto…"
+          placeholder="Buscar por nombre o código…"
           aria-label="Buscar producto"
           className={styles.search}
           value={search}

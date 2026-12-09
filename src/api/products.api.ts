@@ -3,13 +3,29 @@ import { supabase } from '../config/supabaseClient';
 import type { ProductType, ProductWithDetails } from '../types';
 
 /* Producto con su categoría y TODAS sus tiendas (activas o no).
-   Lo usan la gestión y el detalle. */
+   Lo usan la gestión y el detalle.
+   El precio de compra está en product_costs, que solo puede leer el admin:
+   a cualquier otro usuario le llega vacío. */
 const PRODUCT_WITH_STORES_SELECT = `
   *,
   categories (name),
   units (id, name, plural, abbreviation, factor, base, is_base),
+  product_costs (purchase_price, price_date),
   store_products (store_id, price, is_active, stores (name))
 `;
+
+type CostRow = { purchase_price: number; price_date: string };
+
+/** Pasa product_costs a purchase_price / purchase_price_date del producto */
+export const withCost = <T extends object>(row: T & { product_costs?: CostRow | CostRow[] | null }) => {
+  const { product_costs, ...rest } = row;
+  const cost = Array.isArray(product_costs) ? product_costs[0] : product_costs;
+  return {
+    ...rest,
+    purchase_price: cost ? Number(cost.purchase_price) : null,
+    purchase_price_date: cost?.price_date ?? null,
+  } as unknown as T;
+};
 
 // 1. Obtener todos los productos para la página de GESTIÓN (vista de admin)
 export const getProducts = async (): Promise<ProductWithDetails[]> => {
@@ -22,7 +38,7 @@ export const getProducts = async (): Promise<ProductWithDetails[]> => {
     console.error('Error fetching admin products:', error);
     throw new Error(error.message);
   }
-  return data || [];
+  return ((data ?? []) as ProductWithDetails[]).map(withCost);
 };
 
 // 2. Productos para el PUNTO DE VENTA de UNA tienda.
@@ -61,7 +77,7 @@ export const getProductDetails = async (productId: string): Promise<ProductWithD
     console.error(`Error fetching product details for ${productId}:`, error);
     return null;
   }
-  return data;
+  return data ? withCost(data as ProductWithDetails) : null;
 };
 
 // 4. Borrar un producto

@@ -7,6 +7,7 @@ import type { IncidentAdjustReason } from '../../../../api/inventory.api';
 import { useResolveIncident } from '../../../../hooks/inventory.queries';
 import { getErrorMessage } from '../../../../lib/errors';
 import { formatQuantity, round2 } from '../../../../lib/quantity';
+import { productLabel } from '../../../../lib/labels';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
 import { Textarea } from '../../../../components/ui/Textarea';
@@ -98,7 +99,7 @@ export const ResolveIncidentModal = ({ dispatch, incident, onClose }: ResolveInc
           <ul className={styles.plainList}>
             {missingItems.map((item) => (
               <li key={item.id}>
-                <strong>{item.products?.name ?? 'Producto'}</strong>:{' '}
+                <strong>{productLabel(item.products, 'Producto')}</strong>:{' '}
                 {formatQuantity(round2(item.quantity - (item.quantity_dispatched ?? 0)), item.units)}
               </li>
             ))}

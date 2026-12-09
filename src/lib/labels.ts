@@ -78,6 +78,10 @@ export const describeUnit = (unit: Pick<Unit, 'name' | 'base' | 'factor'>) =>
     ? unit.name
     : `${unit.name} · ${formatNumber(unit.factor)} ${baseLabel(unit.base)}`;
 
+/** Nombre del producto con su código adelante si tiene: "A1 · VASITO 4 oz" */
+export const productLabel = (product: { name: string; code?: string | null } | null | undefined, fallback = 'Producto eliminado') =>
+  product ? (product.code ? `${product.code} · ${product.name}` : product.name) : fallback;
+
 /** Presentación del catálogo con lo que trae un producto */
 export const presentationOf = (unit: Unit, factor: number | null | undefined): Unit & { factor: number } => ({
   ...unit,

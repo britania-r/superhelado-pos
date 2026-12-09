@@ -13,6 +13,7 @@ import {
   round2,
   toQuantityText,
 } from '../../../../lib/quantity';
+import { productLabel } from '../../../../lib/labels';
 import { cx } from '../../../../lib/cx';
 import { Modal } from '../../../../components/ui/Modal';
 import { Field } from '../../../../components/ui/Field';
@@ -149,7 +150,7 @@ export const ConfirmReceiptModal = ({ transfer, isOpen, onClose }: ConfirmReceip
             return (
               <li key={item.id} className={cx(styles.item, showError && styles.itemInvalid)}>
                 <div className={styles.itemHead}>
-                  <span className={styles.name}>{item.products?.name ?? 'Producto eliminado'}</span>
+                  <span className={styles.name}>{productLabel(item.products)}</span>
                   <span className={styles.sent}>Enviado: {formatQuantity(item.quantity, item.units)}</span>
                 </div>
 

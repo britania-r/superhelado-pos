@@ -1,6 +1,7 @@
 // src/api/inventory.api.ts
 
 import { supabase } from '../config/supabaseClient';
+import { withCost } from './products.api';
 import type {
   AdjustmentReason,
   DocumentItemInput,
@@ -26,7 +27,7 @@ import type {
 const LIST_LIMIT = 300;
 
 const UNIT_SELECT = 'units (id, name, plural, abbreviation, factor, base, is_base)';
-const ITEM_SELECT = `id, product_id, unit_id, quantity_in_unit, quantity, unit_factor, products (name), ${UNIT_SELECT}`;
+const ITEM_SELECT = `id, product_id, unit_id, quantity_in_unit, quantity, unit_factor, products (name, code), ${UNIT_SELECT}`;
 
 /* La presentación del catálogo no sabe cuánto trae una caja o un balde: eso
    lo define cada producto (y cada línea guarda lo que traía ese día).
@@ -45,12 +46,13 @@ const DOC_WAREHOUSE_SELECT = 'warehouses (name, city_id, cities (name))';
 export const getInventoryProducts = async (): Promise<InventoryProduct[]> => {
   const { data, error } = await supabase
     .from('products')
-    .select(`id, name, code, product_type, image_url, unit_id, unit_factor, purchase_price, ${UNIT_SELECT}`)
+    .select(`id, name, code, product_type, image_url, unit_id, unit_factor, product_costs (purchase_price, price_date), ${UNIT_SELECT}`)
     .in('product_type', ['almacen', 'venta_almacen'])
     .order('name', { ascending: true });
 
   if (error) throw new Error(error.message);
-  return ((data ?? []) as unknown as InventoryProduct[]).map(withFactor);
+  // El precio de compra solo le llega al admin (product_costs)
+  return ((data ?? []) as unknown as InventoryProduct[]).map((row) => withFactor(withCost(row)));
 };
 
 // ─── Stock ───

@@ -8,7 +8,7 @@ import type { TransferItem } from '../../../types';
 import { formatDateTime } from '../../../lib/dates';
 import { formatQuantity, round2 } from '../../../lib/quantity';
 import { getErrorMessage } from '../../../lib/errors';
-import { TRANSFER_STATUS_BADGES, TRANSFER_STATUS_LABELS } from '../../../lib/labels';
+import { TRANSFER_STATUS_BADGES, TRANSFER_STATUS_LABELS, productLabel } from '../../../lib/labels';
 import { cx } from '../../../lib/cx';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -138,7 +138,7 @@ export const TransferDetailPage = () => {
       width: '30%',
       strong: true,
       mobile: 'title',
-      render: (item) => item.products?.name ?? 'Producto eliminado',
+      render: (item) => productLabel(item.products),
     },
     {
       key: 'sent',

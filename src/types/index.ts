@@ -97,7 +97,8 @@ export type Product = {
   unit_factor: number | null;
   /** Código opcional (A1, B12…); no se repite */
   code: string | null;
-  /** Precio de compra por presentación (solo productos de inventario) */
+  /** Precio de compra por presentación (solo productos de inventario).
+      Viene de product_costs, que solo lee el admin: a otros usuarios les llega null */
   purchase_price: number | null;
   /** Fecha de ese precio (del último ingreso o del último cambio a mano) */
   purchase_price_date: string | null;
@@ -401,6 +402,7 @@ export type StockRow = {
   city_name: string;
   product_id: string;
   product_name: string;
+  product_code: string | null;
   product_type: ProductType;
   unit_id: number;
   unit_name: string;
@@ -430,7 +432,7 @@ export type DocumentItem = {
   quantity: number;
   /** Lo que traía la presentación cuando se registró la línea */
   unit_factor: number;
-  products: { name: string } | null;
+  products: { name: string; code: string | null } | null;
   /** Presentación de la línea, con lo que traía ese día */
   units: Presentation | null;
 };

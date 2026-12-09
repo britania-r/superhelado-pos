@@ -142,3 +142,40 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* 10. Impresión
+   Si hay un documento preparado para papel (.print-root, ver usePrintJob),
+   solo se imprime ese: el menú, los botones y los modales no salen. */
+.print-root {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-root) > :not(.print-root) {
+    display: none !important;
+  }
+
+  .print-root {
+    display: block;
+    page: report;
+  }
+
+  body:has(> .print-root) {
+    overflow: visible !important;
+    padding-right: 0 !important;
+    background: #FFFFFF !important;
+  }
+}
+
+/* Hoja A4 con número de página, solo para los documentos de .print-root */
+@page report {
+  size: A4;
+  margin: 12mm 11mm 14mm;
+
+  @bottom-right {
+    content: 'Página ' counter(page) ' de ' counter(pages);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-size: 8pt;
+    color: #5F6488;
+  }
+}

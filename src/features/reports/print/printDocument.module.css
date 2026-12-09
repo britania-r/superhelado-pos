@@ -1,0 +1,428 @@
+/* src/features/reports/print/printDocument.module.css */
+/* Documentos de los reportes para papel o PDF (A4).
+   Solo se ven al imprimir: en pantalla el contenedor .print-root está oculto (global.css).
+   Las medidas van en pt (puntos de imprenta) para que salgan iguales en cualquier impresora. */
+
+.doc {
+  font-family: var(--font-body);
+  font-size: 8.5pt;
+  line-height: 1.4;
+  color: #232A5C;
+  background: #FFFFFF;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ── Encabezado ── */
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16pt;
+  padding-bottom: 8pt;
+  border-bottom: 2pt solid #3B4CA0;
+  margin-bottom: 10pt;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10pt;
+  min-width: 0;
+}
+
+.logo {
+  height: 38pt;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #B23F78;
+}
+
+.title {
+  margin: 1pt 0 0;
+  font-family: var(--font-display);
+  font-size: 16pt;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #232A5C;
+}
+
+.subtitle {
+  margin: 2pt 0 0;
+  font-size: 8.5pt;
+  color: #5F6488;
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8pt;
+  row-gap: 1pt;
+  margin: 0;
+  font-size: 7.5pt;
+  flex-shrink: 0;
+}
+
+.meta dt {
+  color: #5F6488;
+  text-align: right;
+}
+
+.meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ── Cifras principales ── */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6pt;
+  break-inside: avoid;
+}
+
+.kpis3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.kpi {
+  border: 0.75pt solid #D6D2C2;
+  border-radius: 6pt;
+  padding: 6pt 8pt;
+  break-inside: avoid;
+}
+
+.kpiLabel {
+  margin: 0;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5F6488;
+}
+
+.kpiValue {
+  margin: 1pt 0 0;
+  font-size: 13pt;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.kpiNote {
+  margin: 1pt 0 0;
+  font-size: 7pt;
+  color: #5F6488;
+}
+
+.up {
+  color: #1F6B45;
+  font-weight: 700;
+}
+
+.down {
+  color: #9E2234;
+  font-weight: 700;
+}
+
+/* ── Secciones ── */
+
+.section {
+  margin-top: 12pt;
+}
+
+.sectionTitle {
+  margin: 0 0 4pt;
+  font-family: var(--font-display);
+  font-size: 11pt;
+  font-weight: 600;
+  color: #3B4CA0;
+  break-after: avoid;
+}
+
+.sectionHint {
+  margin: -2pt 0 5pt;
+  font-size: 7.5pt;
+  color: #5F6488;
+  break-after: avoid;
+}
+
+/* Dos tablas lado a lado (tiendas y pagos) */
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12pt;
+}
+
+.columns > .section {
+  margin-top: 12pt;
+}
+
+.keepTogether {
+  break-inside: avoid;
+}
+
+/* ── Tablas ── */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+}
+
+/* El encabezado se repite en cada página */
+.table thead {
+  display: table-header-group;
+}
+
+.table tfoot {
+  display: table-row-group;
+}
+
+.table tr {
+  break-inside: avoid;
+}
+
+.table th {
+  padding: 3pt 4pt;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #5F6488;
+  background: #F2F4FA;
+  border-bottom: 1pt solid #3B4CA0;
+}
+
+.table td {
+  padding: 3pt 4pt;
+  border-bottom: 0.5pt solid #ECEAE1;
+  vertical-align: top;
+}
+
+.table tbody tr:nth-child(even) td {
+  background: #FCFAF1;
+}
+
+.table tfoot td {
+  font-weight: 700;
+  border-top: 1pt solid #232A5C;
+  border-bottom: none;
+  background: #FFFFFF;
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.center {
+  text-align: center !important;
+}
+
+.rank {
+  width: 20pt;
+  color: #8A8FAE;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.muted {
+  color: #8A8FAE;
+}
+
+.productName {
+  display: block;
+  font-weight: 600;
+}
+
+.productMeta {
+  display: block;
+  font-size: 7pt;
+  color: #5F6488;
+}
+
+/* Clase ABC */
+.badge {
+  display: inline-block;
+  min-width: 13pt;
+  padding: 0 3pt;
+  border-radius: 3pt;
+  font-size: 7pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.badgeA {
+  color: #FFFFFF;
+  background: #3B4CA0;
+}
+
+.badgeB {
+  color: #9C2E66;
+  background: #FBE4EE;
+}
+
+.badgeC {
+  color: #5F6488;
+  background: #ECEAE1;
+}
+
+.warning {
+  color: #8A5208;
+  font-weight: 700;
+}
+
+/* ── Producto (reporte individual) ── */
+
+.productHero {
+  display: flex;
+  align-items: center;
+  gap: 10pt;
+  margin-bottom: 10pt;
+  break-inside: avoid;
+}
+
+.productImage {
+  width: 46pt;
+  height: 46pt;
+  border-radius: 6pt;
+  border: 0.75pt solid #E7E4D8;
+  object-fit: fill;
+  flex-shrink: 0;
+}
+
+.productImageEmpty {
+  display: grid;
+  place-items: center;
+  width: 46pt;
+  height: 46pt;
+  border-radius: 6pt;
+  font-family: var(--font-display);
+  font-size: 18pt;
+  font-weight: 600;
+  color: #3B4CA0;
+  background: #E8EBF6;
+  flex-shrink: 0;
+}
+
+.productTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14pt;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.productTags {
+  margin: 2pt 0 0;
+  font-size: 8pt;
+  color: #5F6488;
+}
+
+/* Aviso sin ventas */
+.notice {
+  margin-top: 10pt;
+  padding: 8pt 10pt;
+  border: 0.75pt solid #EDA100;
+  border-radius: 6pt;
+  background: #FDF1DC;
+  color: #8A5208;
+  break-inside: avoid;
+}
+
+.notice strong {
+  color: #232A5C;
+}
+
+/* Gráfico de columnas */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6pt;
+}
+
+/* Mapa de horas */
+.heat {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 1.5pt;
+  font-size: 6.5pt;
+  table-layout: fixed;
+}
+
+.heat th {
+  font-weight: 700;
+  color: #5F6488;
+  text-align: center;
+  padding: 1pt 0;
+}
+
+.heat th[scope='row'] {
+  width: 22pt;
+  text-align: left;
+}
+
+.heat td {
+  height: 14pt;
+  border-radius: 2pt;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: #F7F5EC;
+}
+
+.heat .heatTotal {
+  width: 26pt;
+  background: transparent;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* Notas al pie */
+.notes {
+  margin-top: 12pt;
+  padding: 6pt 9pt;
+  border-radius: 6pt;
+  background: #FCFAF1;
+  border: 0.5pt solid #E7E4D8;
+  font-size: 7.5pt;
+  color: #5F6488;
+  break-inside: avoid;
+}
+
+.notes strong {
+  color: #232A5C;
+}
+
+.notes ul {
+  margin: 2pt 0 0;
+  padding-left: 11pt;
+}
+
+.notes li + li {
+  margin-top: 1pt;
+}
+
+.empty {
+  margin: 0;
+  padding: 10pt;
+  text-align: center;
+  color: #5F6488;
+  border: 0.75pt dashed #D6D2C2;
+  border-radius: 6pt;
+}

@@ -202,7 +202,15 @@ export const ReportsPage = () => {
         <InsightsSection insights={insights} loading={data.days.isPending} />
         <TrendSection period={period} data={data} />
         <HoursSection period={period} data={data} />
-        <ProductsSection period={period} data={data} rows={productRows} moves={moves} allStores={allStores} />
+        <ProductsSection
+          period={period}
+          data={data}
+          rows={productRows}
+          moves={moves}
+          allStores={allStores}
+          storeId={storeId}
+          storeName={stores.find((store) => store.id === storeId)?.name ?? 'Todas las tiendas'}
+        />
 
         <div className={styles.grid2}>
           <CategoriesSection period={period} data={data} rows={categoryRows} />

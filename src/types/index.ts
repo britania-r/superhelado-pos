@@ -376,6 +376,40 @@ export type RptCashShift = {
   /** Ventas reales de esa tienda ese día */
   day_sales: number;
 };
+
+/** Detalle de un producto en un rango (rpt_product_detail). Montos en soles. */
+export type RptProductDetail = {
+  product: {
+    id: string;
+    name: string;
+    code: string | null;
+    image_url: string | null;
+    category_name: string;
+  };
+  totals: {
+    total_sales: number;
+    units: number;
+    tickets: number;
+    first_sale_at: string | null;
+    last_sale_at: string | null;
+  };
+  /** Última venta antes del período (null = nunca antes) */
+  last_sale_before: string | null;
+  /** Un registro por día del rango, también los días sin ventas */
+  by_day: Array<{ day: string; total_sales: number; units: number; tickets: number }>;
+  by_store: Array<{ store_id: string; store_name: string; total_sales: number; units: number; tickets: number }>;
+  /** weekday: 1 = lunes … 7 = domingo; hour: 0–23 (Lima) */
+  by_hour: Array<{ weekday: number; hour: number; total_sales: number; units: number }>;
+  by_payment_method: Array<{
+    payment_method_id: number | null;
+    payment_method_name: string;
+    total_sales: number;
+    units: number;
+    tickets: number;
+  }>;
+  /** Precios a los que se vendió, del más antiguo al más reciente */
+  by_price: Array<{ price: number; units: number; total_sales: number; tickets: number; first_at: string; last_at: string }>;
+};
 /* ─── Inventario (fase 2) ─── */
 
 export type AdjustmentReason = 'error_registro' | 'merma' | 'conteo' | 'otro';

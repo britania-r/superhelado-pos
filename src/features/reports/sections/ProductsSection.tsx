@@ -9,6 +9,7 @@ import { DeltaBadge } from '../../../components/ui/DeltaBadge';
 import { Badge } from '../../../components/ui/Badge';
 import { Thumbnail } from '../../../components/ui/Thumbnail';
 import { Pagination } from '../../../components/ui/Pagination';
+import { Button } from '../../../components/ui/Button';
 import { PHONE_QUERY, useMediaQuery } from '../../../hooks/useMediaQuery';
 import { ReportSection, SectionEmpty, SectionStatus } from '../components/ReportSection';
 import type { ReportData } from '../useReportData';
@@ -16,6 +17,7 @@ import { countDays, formatDay, limaDay, todayInLima, type ReportPeriod } from '.
 import type { AbcClass, ProductMove, ProductRow } from '../lib/metrics';
 import { int, money, percent, plural, signedMoney } from '../lib/format';
 import type { RptProductWithoutSales } from '../../../types';
+import { ProductsPrintModal } from '../print/ProductsPrintModal';
 import styles from './sections.module.css';
 
 type Tab = 'ranking' | 'moves' | 'unsold';
@@ -52,13 +54,19 @@ interface ProductsSectionProps {
   rows: ProductRow[];
   moves: { risers: ProductMove[]; fallers: ProductMove[] };
   allStores: boolean;
+  storeId: string | null;
+  /** "Todas las tiendas" o el nombre de la tienda elegida */
+  storeName: string;
 }
 
-export const ProductsSection = ({ period, data, rows, moves, allStores }: ProductsSectionProps) => {
+export const ProductsSection = ({ period, data, rows, moves, allStores, storeId, storeName }: ProductsSectionProps) => {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [tab, setTab] = useState<Tab>('ranking');
   const [sortBy, setSortBy] = useState<SortBy>('sales');
   const [page, setPage] = useState(1);
+  /* Cada vez que se abre, el modal parte del orden que se ve en pantalla */
+  const [printKey, setPrintKey] = useState(0);
+  const [printOpen, setPrintOpen] = useState(false);
   const unsold = data.withoutSales.data ?? [];
 
   const sorted = useMemo(
@@ -208,6 +216,18 @@ export const ProductsSection = ({ period, data, rows, moves, allStores }: Produc
               ariaLabel="Ordenar ranking"
             />
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="bx-printer"
+            iconOnlyOnMobile
+            onClick={() => {
+              setPrintKey((key) => key + 1);
+              setPrintOpen(true);
+            }}
+          >
+            Imprimir / PDF
+          </Button>
         </>
       }
       howTo={
@@ -298,6 +318,25 @@ export const ProductsSection = ({ period, data, rows, moves, allStores }: Produc
             </div>
           ))}
       </SectionStatus>
+
+      <ProductsPrintModal
+        key={printKey}
+        isOpen={printOpen}
+        onClose={() => setPrintOpen(false)}
+        period={period}
+        storeId={storeId}
+        storeName={storeName}
+        rows={rows}
+        rowsReady={
+          !!data.products.data &&
+          !!data.previousProducts.data &&
+          !data.products.isPlaceholderData &&
+          !data.previousProducts.isPlaceholderData
+        }
+        previousProducts={data.previousProducts.data}
+        unsold={data.withoutSales.isPlaceholderData ? undefined : data.withoutSales.data}
+        initialSort={sortBy}
+      />
     </ReportSection>
   );
 };

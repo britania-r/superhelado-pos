@@ -22,6 +22,7 @@ import type {
   RptSalesByPaymentMethod,
   RptProductWithoutSales,
   RptCashShift,
+  RptProductDetail,
 } from '../types';
 
 const toNull = <T>(v: T | undefined | null) => (v === undefined ? null : v);
@@ -250,6 +251,38 @@ export const getReportCashShifts = async (range: ReportRange) =>
     balance_difference: numOrNull(row.balance_difference),
     day_sales: num(row.day_sales),
   }));
+
+/* Detalle de un producto (para el PDF). Postgres puede mandar numeric como texto. */
+export const getReportProductDetail = async (productId: string, range: ReportRange): Promise<RptProductDetail> => {
+  const { data, error } = await supabase.rpc('rpt_product_detail', {
+    p_product_id: productId,
+    ...rangeParams(range),
+  });
+  if (error) throw new Error(error.message);
+
+  const detail = data as RptProductDetail;
+  const toNumbers = <T extends Record<string, unknown>>(rows: T[], keys: (keyof T)[]) =>
+    rows.map((row) => {
+      const copy = { ...row };
+      for (const key of keys) copy[key] = num(row[key]) as T[keyof T];
+      return copy;
+    });
+
+  return {
+    ...detail,
+    totals: {
+      ...detail.totals,
+      total_sales: num(detail.totals.total_sales),
+      units: num(detail.totals.units),
+      tickets: num(detail.totals.tickets),
+    },
+    by_day: toNumbers(detail.by_day, ['total_sales', 'units', 'tickets']),
+    by_store: toNumbers(detail.by_store, ['total_sales', 'units', 'tickets']),
+    by_hour: toNumbers(detail.by_hour, ['total_sales', 'units']),
+    by_payment_method: toNumbers(detail.by_payment_method, ['total_sales', 'units', 'tickets']),
+    by_price: toNumbers(detail.by_price, ['price', 'units', 'total_sales', 'tickets']),
+  };
+};
 
 /*────────── Helpers genéricos ──────────*/
 async function rpc<T>(fn: string, params: Record<string, any>) {

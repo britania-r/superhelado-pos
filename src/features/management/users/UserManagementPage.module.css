@@ -30,3 +30,74 @@
 .muted {
   color: var(--text-2);
 }
+
+/* Desactivado: la fila se ve apagada */
+.inactive {
+  opacity: 0.55;
+}
+
+/* "Tú" y "Principal" junto al nombre */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.tag i {
+  font-size: 0.875rem;
+}
+
+/* Estado: interruptor + texto */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusOn {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--success-ink);
+}
+
+.statusOff {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: var(--space-md);
+  overflow-x: auto;
+}
+
+/* Fila que este admin no puede modificar */
+.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.locked i {
+  font-size: 0.9375rem;
+}

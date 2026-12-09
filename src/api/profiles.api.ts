@@ -3,7 +3,7 @@
 import { supabase } from "../config/supabaseClient";
 import type { Profile, Role } from "../types";
 
-const PROFILE_SELECT = 'id, email, full_name, role, store_id, warehouse_id';
+const PROFILE_SELECT = 'id, email, full_name, role, store_id, warehouse_id, is_active';
 
 export const getProfile = async (userId: string): Promise<Profile | null> => {
   const { data, error } = await supabase
@@ -50,34 +50,48 @@ export interface UpdateProfileData {
   warehouse_id?: number | null;
 }
 
-export const createNewUser = async (userData: CreateUserData): Promise<Profile> => {
-  if (!userData.password) {
-    throw new Error("Password is required for new user creation.");
-  }
-  if (!userData.email || !userData.full_name || !userData.role) {
-    throw new Error("Missing required fields (email, full_name, role) for new user creation.");
-  }
-
-  const { data, error } = await supabase.functions.invoke('create-user', {
-    body: {
-      email: userData.email,
-      password: userData.password,
-      full_name: userData.full_name,
-      role: userData.role,
-      store_id: userData.store_id ?? null,
-      warehouse_id: userData.warehouse_id ?? null,
-    },
-  });
+/* Llama a una Edge Function. Si responde con error, devuelve su mensaje en español
+   (supabase-js solo dice "Edge Function returned a non-2xx status code"). */
+const invokeFunction = async <T>(name: string, body: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await supabase.functions.invoke(name, { body });
 
   if (error) {
-    console.error("Error calling Edge Function to create user:", error);
-    throw new Error(error.message);
+    let message = error.message;
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      try {
+        const payload = await context.clone().json();
+        if (payload?.error) message = payload.error;
+      } catch {
+        /* La respuesta no traía JSON: se queda el mensaje original */
+      }
+    }
+    console.error(`Error en la función ${name}:`, message);
+    throw new Error(message);
   }
 
   if (data?.error) {
     throw new Error(data.error);
   }
+  return data as T;
+};
 
+export const createNewUser = async (userData: CreateUserData): Promise<Profile> => {
+  if (!userData.password) {
+    throw new Error('La contraseña es obligatoria.');
+  }
+  if (!userData.email || !userData.full_name || !userData.role) {
+    throw new Error('Faltan datos: correo, nombre y rol son obligatorios.');
+  }
+
+  const data = await invokeFunction<{ user: Profile }>('create-user', {
+    email: userData.email,
+    password: userData.password,
+    full_name: userData.full_name,
+    role: userData.role,
+    store_id: userData.store_id ?? null,
+    warehouse_id: userData.warehouse_id ?? null,
+  });
   return data.user;
 };
 
@@ -96,13 +110,21 @@ export const updateProfile = async (userId: string, profileData: UpdateProfileDa
   return data;
 };
 
-export const deleteUserById = async (userId: string): Promise<void> => {
-  const { error } = await supabase.functions.invoke('delete-user', {
-    body: { user_id: userId },
+/** Activa o desactiva un usuario. Desactivado no puede iniciar sesión (Edge Function admin-users). */
+export const setUserActive = async (userId: string, isActive: boolean): Promise<Profile> => {
+  const data = await invokeFunction<{ user: Profile }>('admin-users', {
+    action: 'set_active',
+    user_id: userId,
+    is_active: isActive,
   });
+  return data.user;
+};
 
-  if (error) {
-    console.error("Error deleting user:", error);
-    throw new Error(error.message);
-  }
+/** Le pone una contraseña nueva a un usuario (Edge Function admin-users) */
+export const setUserPassword = async (userId: string, password: string): Promise<void> => {
+  await invokeFunction('admin-users', {
+    action: 'set_password',
+    user_id: userId,
+    password,
+  });
 };

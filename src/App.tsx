@@ -12,12 +12,26 @@ import { Toaster } from 'react-hot-toast';
 const TOAST_DURATION_MS = 1300;
 
 function App() {
-  const { setUserAndProfile, setIsLoading } = useUserStore();
+  const { setUserAndProfile, setIsLoading, setSignOutNotice } = useUserStore();
 
   useEffect(() => {
     const handleAuthChange = async (session: Session | null) => {
       if (session?.user) {
         const profile = await getProfile(session.user.id);
+
+        /* Usuario desactivado que tenía la sesión guardada: se cierra y se avisa en el ingreso.
+           (Se revisa al abrir la app y cada vez que se renueva la sesión.) */
+        if (profile && profile.is_active === false) {
+          setSignOutNotice('Tu usuario está desactivado. Habla con un administrador.');
+          setUserAndProfile(null, null);
+          setIsLoading(false);
+          /* Fuera de este aviso de Supabase: cerrar sesión dentro de él puede trabarse */
+          setTimeout(() => {
+            supabase.auth.signOut();
+          }, 0);
+          return;
+        }
+
         setUserAndProfile(session.user, profile);
       } else {
         setUserAndProfile(null, null);
@@ -36,7 +50,7 @@ function App() {
     );
 
     return () => subscription.unsubscribe();
-  }, [setUserAndProfile, setIsLoading]);
+  }, [setUserAndProfile, setIsLoading, setSignOutNotice]);
 
   return (
     <>

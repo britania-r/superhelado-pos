@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { createNewUser, updateProfile, type CreateUserData, type UpdateProfileData } from '../../../../api/profiles.api';
 import { useCities, useStores, useWarehouses } from '../../../../hooks/queries';
+import { useActor } from '../../../../hooks/useActor';
+import { canGrantAdmin } from '../../../../lib/permissions';
 import type { Profile, Role } from '../../../../types';
 import { getErrorMessage } from '../../../../lib/errors';
 import { ROLE_LABELS } from '../../../../lib/labels';
@@ -72,8 +74,22 @@ export const UserForm = ({ userToEdit, onUserSaved, onClose }: UserFormProps) =>
     formState: { isSubmitting, errors },
   } = useForm<UserFormData>();
 
+  const actor = useActor();
   const isEditing = !!userToEdit;
+  /* Nadie cambia su propio rol (la base tampoco lo permite) */
+  const isSelf = !!userToEdit && userToEdit.id === actor?.id;
   const role = watch('role');
+
+  /* Solo el administrador principal puede dar el rol de administrador */
+  const roleOptions = useMemo<SelectOption<Role>[]>(
+    () =>
+      ROLE_OPTIONS.map((option) =>
+        option.value === 'admin' && !canGrantAdmin(actor) && userToEdit?.role !== 'admin'
+          ? { ...option, disabled: true, description: 'Solo lo asigna el administrador principal' }
+          : option
+      ),
+    [actor, userToEdit]
+  );
   const cityId = watch('city_id');
 
   useEffect(() => {
@@ -254,6 +270,7 @@ export const UserForm = ({ userToEdit, onUserSaved, onClose }: UserFormProps) =>
           label="Rol"
           htmlFor="user-role"
           error={errors.role?.message}
+          hint={isSelf ? 'No puedes cambiar tu propio rol.' : undefined}
           required
           className={role === 'vendedor' ? undefined : styles.full}
         >
@@ -265,8 +282,9 @@ export const UserForm = ({ userToEdit, onUserSaved, onClose }: UserFormProps) =>
               <SearchableSelect
                 ref={field.ref}
                 value={field.value}
-                options={ROLE_OPTIONS}
+                options={roleOptions}
                 searchable={false}
+                disabled={isSelf}
                 label="Rol"
                 placeholder="Selecciona un rol"
                 onBlur={field.onBlur}

@@ -3,7 +3,15 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getSales, getDailyProductSummary } from '../api/sales.api';
 import { getStores, deleteStore } from '../api/stores.api';
-import { getAllProfilesForAdmin, createNewUser, updateProfile, deleteUserById, type CreateUserData, type UpdateProfileData } from '../api/profiles.api';
+import {
+  getAllProfilesForAdmin,
+  createNewUser,
+  updateProfile,
+  setUserActive,
+  setUserPassword,
+  type CreateUserData,
+  type UpdateProfileData,
+} from '../api/profiles.api';
 import { getPaymentMethods, deletePaymentMethod } from '../api/paymentMethods.api';
 import { getCategories, deleteCategory } from '../api/categories.api';
 import {
@@ -121,13 +129,18 @@ export const useUpdateProfile = () => {
   });
 };
 
-export const useDeleteUser = () => {
+export const useSetUserActive = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (userId: string) => deleteUserById(userId),
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => setUserActive(id, isActive),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profiles'] }),
   });
 };
+
+export const useSetUserPassword = () =>
+  useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string }) => setUserPassword(id, password),
+  });
 
 // ─── Payment Methods ───
 export const usePaymentMethods = () => {

@@ -17,6 +17,8 @@ export type Profile = {
   store_id: string | null;
   /** Solo almaceneros */
   warehouse_id: number | null;
+  /** false = desactivado: no puede iniciar sesión */
+  is_active: boolean;
   stores?: {
     name: string;
   } | null;

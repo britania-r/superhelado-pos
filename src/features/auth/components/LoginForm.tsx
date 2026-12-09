@@ -3,6 +3,7 @@
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { useState } from 'react';
 import { supabase } from '../../../config/supabaseClient';
+import { useUserStore } from '../../../store/userStore';
 import type { LoginData } from '../../../types';
 import { Field } from '../../../components/ui/Field';
 import { Input } from '../../../components/ui/Input';
@@ -21,8 +22,8 @@ const toFriendlyError = (err: unknown): string => {
   if (e.code === 'email_not_confirmed' || text.includes('email not confirmed')) {
     return 'Tu correo todavía no está confirmado.';
   }
-  if (e.code === 'user_banned') {
-    return 'Tu usuario está bloqueado. Habla con un administrador.';
+  if (e.code === 'user_banned' || text.includes('banned')) {
+    return 'Tu usuario está desactivado. Habla con un administrador.';
   }
   if (e.status === 429 || e.code?.startsWith('over_') || text.includes('rate limit')) {
     return 'Demasiados intentos. Espera un momento y vuelve a probar.';
@@ -36,11 +37,16 @@ const toFriendlyError = (err: unknown): string => {
 export const LoginForm = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  /* Aviso de la app al cerrar la sesión (por ejemplo, usuario desactivado) */
+  const signOutNotice = useUserStore((state) => state.signOutNotice);
+  const setSignOutNotice = useUserStore((state) => state.setSignOutNotice);
+  const shownError = error ?? signOutNotice;
   const { register, handleSubmit, formState: { errors } } = useForm<LoginData>();
 
   const handleLogin: SubmitHandler<LoginData> = async (data) => {
     setLoading(true);
     setError(null);
+    setSignOutNotice(null);
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email: data.email,
@@ -58,10 +64,10 @@ export const LoginForm = () => {
   return (
     // noValidate: sin burbujas nativas del navegador; valida react-hook-form
     <form onSubmit={handleSubmit(handleLogin)} className={styles.form} noValidate>
-      {error && (
+      {shownError && (
         <div className={styles.alert} role="alert">
           <i className="bx bx-error-circle" aria-hidden="true" />
-          <span>{error}</span>
+          <span>{shownError}</span>
         </div>
       )}
 
